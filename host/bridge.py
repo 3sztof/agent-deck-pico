@@ -98,7 +98,7 @@ def _auth_failure(err):
     """A request refused for lack of authentication -> AuthError with setup advice."""
     if isinstance(err, dict) and err.get("code") == "auth_required":
         return AuthError("cmux is in password mode and the bridge has no socket password "
-                         "(see README.md, 'cmux socket access')")
+                         "(see docs/setup.md, 'cmux socket access')")
     return None
 
 

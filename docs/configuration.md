@@ -1,0 +1,58 @@
+# Configuration
+
+Two files, both committed (no secrets). Every option is optional; the defaults are shown.
+
+## Board: `device/config.py` (needs `make deploy` after a change)
+
+| Option | Default | What it does |
+|---|---|---|
+| `THEME` | `"hoodie"` | `hoodie` (hooded hacker, Matrix rain with cyan/magenta/amber glyphs), `crt` (amber terminal robot, scanlines), `daemon` (horned daemon, synthwave grid), `glitch` (invader ghost, RGB split, static) |
+| `BIG_TEXT` | `True` | Replies, prompts, requests and answers in the 8x16 font (~30 characters per line). `False` = 6x12 (~38 per line, more fits). Labels and chips are always 6x12 |
+| `ANIMATE` | `True` | Animate the background and the pet. `False` = redraw only on changes; countdowns still tick each second |
+| `FPS` | `60` | Background frames per second. Only cells the UI doesn't cover are redrawn (1-3 ms) plus the 19.5 ms push, so 45-50 fps is the real ceiling |
+| `PET_FPS` | `4` | Pet animation (walk, blink, decor) |
+| `BOOT_SCREEN` | `True` | Show the theme's boot log while waiting for the first message from the host |
+| `BOOT_MIN_MS` | `1500` | Minimum time the boot screen stays up |
+| `SHOW_CONTEXT` | `True` | Show what led to a decision (agent's last message) and, per workspace, your last prompt and the agent's last reply. The bridge's `CONTEXT` must also be on |
+| `SHOW_IDLE_WORKSPACES` | `True` | List agent tabs with nothing running and nothing to answer |
+| `JUMP_TO_DECISION` | `True` | Switch to a tab when it gets a new decision |
+| `ARM_MS` | `700` | A decision that just came on screen ignores action buttons for this long, so a press meant for the previous screen can't answer it |
+| `HOLD_MS` | `600` | Allow / approve need the right action button (Y by default) held this long. Deny stays a tap. `0` = a tap allows too |
+| `POPUP_MS` | `1500` | How long the ALLOWED / DENIED / SENT card stays up |
+| `REPLY_TIMEOUT_S` | `10` | How long to wait for a reply acknowledgement before showing UNKNOWN |
+| `DONE_CARD` | `True` | Show a DONE card when an agent finishes its turn |
+| `DONE_CARD_MS` | `2500` | How long the DONE card stays up |
+| `DONE_JUMP` | `True` | Switch to the tab whose agent just finished (from the overview, or after `DONE_JUMP_IDLE_S`) |
+| `DONE_JUMP_IDLE_S` | `30` | Away from the overview, a finish only jumps when no button was pressed for this long |
+| `DONE_LED` | `True` | Green (red for a failed run) while any shown tab has an unseen finish. Buttons or cmux acknowledgement clear it; removed tabs stop contributing. Amber for a waiting request wins |
+| `HOST_TIMEOUT_S` | `15` | Seconds without a message from the bridge before showing "host lost" |
+| `BACKLIGHT` | `0.8` | Screen brightness, 0.0 - 1.0 |
+| `DIM_AFTER_S` | `300` | Dim after this many seconds without a press (0 = never). Never while a request or a waiting agent is on the deck; presses, new requests, finishes and new waits wake it |
+| `DIM_LEVEL` | `0.25` | Brightness while dimmed |
+| `LED` | `True` | RGB LED, most urgent first: amber request / waiting agent (blinks under 20 s left), red unseen failure, green unseen finish (breathing), dim blue working, slow red blink bridge gone. `False` = always off |
+| `LED_WORKING` | `True` | Dim blue while agents work and nothing needs you |
+| `LED_HOST_LOST` | `True` | Slow red blink when the bridge stops (only after it connected once) |
+| `DONE_BREATHE_MS` | `3000` | An unseen finish breathes (dims to ~12 % and back) with this period. `0` = steady green |
+| `LED_BRIGHTNESS` | `40` | 0 - 255 |
+| `MOUNT` | `"portrait"` | Physical orientation (`lib/hardware.py` ORIENTATIONS); moves the screen and the button roles together |
+| `NAV_BUTTONS` | `"bottom"` | Which button pair navigates (left: home / jump, right: next, hold for back; the screen dots row sits next to it); the other pair answers, opens the tab in cmux and scrolls |
+| `COLOR_DEPTH` | `16` | 16 = RGB565, 8 = RGB332 (half the RAM, colour banding) |
+| `FAST_SPI` | `True` | Display link at 75 MHz (19.5 ms per frame) instead of 24 MHz |
+| `PET_SKIN` | `"robot"` | Pet on the shared boot splash shown before the deck starts |
+
+## Mac: `host/settings.py` (read when `make deck` starts)
+
+| Option | Default | What it does |
+|---|---|---|
+| `SOCKET` | `None` | cmux socket path. `None` = `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock` |
+| `PORT` | `None` | Serial port. `None` = first USB device with vendor id 2e8a. `make deck PORT=...` / `--port` override it |
+| `CONTEXT` | `True` | Send prompts, replies and the current tool to the deck. `False` = titles, status and decisions only (`--no-context`) |
+| `SHOW_MODEL` | `True` | Show the model (`opus-5.5`, `auto`) next to the agent. cmux doesn't report it, so the bridge reads it from the agent's own session log (omp, pi, Claude Code; `host/models.py`). If an agent changes its log format, the model just isn't shown |
+| `HIDE_WORKSPACES` | `[]` | Workspace titles (or substrings, case-insensitive) to leave off the deck |
+| `STALE_WORKING_S` | `20` | A tab whose agent keeps re-sending "working" (omp) and then goes quiet this long counts as done. Agents that report once per turn (OpenCode) aren't affected |
+| `MAX_SCREENS` | `8` | At most this many screens: one per agent tab |
+| `MAX_DECISIONS` | `3` | Decisions shown per tab; the deck answers the first unanswered one |
+| `RESEND_S` | `3.0` | Seconds between snapshots when nothing changes (heartbeat). Keep it well under the deck's `HOST_TIMEOUT_S` |
+| `VERBOSE` | `False` | Log every snapshot and the deck's own output (`-v`) |
+
+`uv run python host/bridge.py --dump --pretty` prints the snapshots with no board attached, which shows exactly what the deck would get.

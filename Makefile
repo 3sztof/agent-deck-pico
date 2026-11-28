@@ -88,7 +88,7 @@ demo: ## README screenshots + GIF (docs/demo/) from the board on made-up data (b
 tray-install: ## Install the menu bar app from this checkout (uv tool) and start it at login
 	uv tool install --force ./tray && agent-deck install
 
-# cmux integration (docs: README.md "Setup"). `cmux hooks <agent> install` is idempotent.
+# cmux integration (docs: docs/setup.md). `cmux hooks <agent> install` is idempotent.
 CMUX ?= $(or $(shell command -v cmux 2>/dev/null),/Applications/cmux.app/Contents/Resources/bin/cmux)
 # Agents with a `cmux hooks <agent> install`. Claude Code and Pi are absent on purpose: cmux's
 # wrappers inject their hooks when you start them in a cmux terminal.

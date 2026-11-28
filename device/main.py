@@ -16,7 +16,7 @@ shows an overview plus one screen per agent tab. Default portrait buttons (NAV_B
 
 The deck can only answer request ids the host listed; the host only forwards safe modes
 (once, deny, plan with manual edits, listed answers). Every option is in config.py and
-documented in README.md.
+documented in docs/configuration.md.
 
 Frames: a full render (backdrop, screen, chrome) happens only when something changed; in
 between the theme animates the background in cells the UI doesn't cover (gfx.mask) at FPS,

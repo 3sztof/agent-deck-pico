@@ -34,7 +34,7 @@ isn't started by cmux, so it needs that mode and the same password. If cmux refu
    press **Save**. The guide tries it against cmux first and only then stores it in your macOS
    Keychain (service `agent-deck`, account `cmux-socket`). It is never shown or logged.
 4. **The board runs the current deck.** Plug the board in; if the version differs, use
-   **Install agent-deck on the board** in the menu.
+   **Board > Update agent-deck on the board** in the menu.
 
 Any program that knows the socket password can do what the `cmux` CLI can, including typing
 into terminals and answering agent requests. The deck itself only ever sends allow-once,
@@ -46,31 +46,36 @@ password** in the guide.
 
 ## The menu
 
-```
-1 needs you, 2 working
-   PICO / Restructure - NEEDS YOU (1 waiting)     click: open the tab in cmux
-   Garden planner - WORKING 12m
-   music-recs - YOUR TURN 30s ago
----
-Board: connected, up to date
-Install agent-deck on the board
----
-Setup guide...
-Start at login                              (tick)
-Open log
-Quit Agent Deck
-```
+| Section | What's in it |
+|---|---|
+| Summary | "1 needs you, 2 working", or the problem (no board, cmux refused the password) |
+| One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab in cmux |
+| Only when needed | **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
+| **Board** | connection, the code version on the board, Update / Reinstall agent-deck on the board |
+| **Settings** | Setup guide, Start at login, Check for updates, Open log, the app's version |
+| Quit Agent Deck | |
 
-The icon is the deck with a dot in the colour of its LED, most urgent first: amber something
-needs you, red a run failed or cmux refused the app, green an agent finished, blue working,
-grey no board, no dot all quiet.
+<p align="center"><img src="../docs/demo/menubar-icons.png" width="600" alt="The menu bar
+icon on dark and light menu bars: an amber dot needs you, red failed, green finished, blue
+working, no dot all quiet; a dimmed, hollow deck with a slash means no board"></p>
 
-**Install agent-deck on the board** does what `make deploy` does: it pauses the bridge, stops
-the deck, copies the files shipped with the app, restarts the board and resumes the bridge
-(about a minute; the deck shows a still frame meanwhile). The deck reports its code version,
-so the menu says "update available" when the app ships a newer one. A board that never
-reported a version (deployed before versions existed) shows "update available" until the
-first install.
+The icon is the deck. Its dot has the colour of the deck's LED, most urgent first. Without a
+board the deck is drawn dimmed and hollow; the dot still shows your agents.
+
+**Update / Reinstall agent-deck on the board** does what `make deploy` does: it pauses the
+bridge, stops the deck, copies the files shipped with the app, restarts the board and resumes
+the bridge (about a minute; the deck shows a still frame meanwhile). The deck reports its
+code version, so the top-level update line appears only when the app ships different code.
+
+## Updating the app
+
+The app looks for a newer release of
+[3sztof/agent-deck-pico](https://github.com/3sztof/agent-deck-pico/releases) once a day (the
+first time a minute after start; **Settings > Check for updates** asks right away). Only the
+GitHub API is contacted, and nothing installs until you choose **Update Agent Deck to
+x.y.z**: that opens Terminal, runs `uv tool install --force` for that release tag and
+restarts the app. While the repo is private the check uses your `gh` login; without one it
+finds nothing. No release is published yet, so the menu shows no app update for now.
 
 ## Commands
 

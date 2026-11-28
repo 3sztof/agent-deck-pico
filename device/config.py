@@ -1,6 +1,6 @@
 # agent-deck device settings. Deployed to the board as /config.py by
 # `make deploy`. No secrets: committed. Every option is optional; the
-# value shown is the default. Full guide: README.md.
+# value shown is the default. Full guide: docs/configuration.md.
 
 # ---- look ---------------------------------------------------------------------------------
 # hoodie : hooded hacker + laptop, Matrix rain with cyan/magenta/amber glyphs (green theme)
