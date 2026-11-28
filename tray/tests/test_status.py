@@ -1,0 +1,60 @@
+from agent_deck_tray import status
+
+
+def tab(tid, s, wn="WS", n=None, a="opencode", d=(), rs=-1, fin=-1, tn=1):
+    return {"id": tid, "wid": "W" + wn, "wn": wn, "n": n or wn, "s": s, "a": a,
+            "d": list(d), "rs": rs, "fin": fin, "tn": tn}
+
+
+def state(*tabs, board="connected", cmux="ok", hello=None):
+    snap = {"t": "s", "w": list(tabs)} if tabs or board != "waiting" else None
+    return {"board": board, "cmux": cmux, "snapshot": snap, "hello": hello, "port": "/dev/x"}
+
+
+def test_icon_colour_follows_the_deck_led_priorities():
+    assert status.level(state(tab("A", "run"))) == "run"
+    assert status.level(state(tab("A", "run"), tab("B", "done"))) == "done"
+    assert status.level(state(tab("A", "done"), tab("B", "err"))) == "err"
+    assert status.level(state(tab("A", "err"), tab("B", "ask"))) == "ask"
+    assert status.level(state(tab("A", "idle"), tab("B", "run", d=["x"]))) == "ask"
+    assert status.level(state(tab("A", "idle"))) == "idle"
+
+
+def test_problems_beat_agent_state():
+    assert status.level(state(tab("A", "ask"), cmux="cmux socket password: ERROR")) == "problem"
+    assert status.level(state(board="waiting")) == "noboard"
+
+
+def test_rows_most_urgent_first_with_labels():
+    rows = status.rows(state(tab("I", "idle", "Idle"), tab("R", "run", "Run", rs=754),
+                             tab("Q", "ask", "Ask", d=["x"]), tab("D", "done", "Done", fin=30)))
+    assert [r.id for r in rows] == ["Q", "D", "R", "I"]
+    assert rows[0].label == "Ask - NEEDS YOU (1 waiting)"
+    assert rows[1].label == "Done - YOUR TURN 30s ago"
+    assert rows[2].label == "Run - WORKING 12m"
+    assert rows[3].label == "Idle - idle"
+
+
+def test_multi_tab_workspace_names_the_tab():
+    r = status.rows(state(tab("A", "run", "PICO", n="Restructure", tn=2)))[0]
+    assert r.label.startswith("PICO / Restructure")
+
+
+def test_summary_line():
+    s = state(tab("A", "run"), tab("B", "run"), tab("C", "ask"))
+    assert status.summary(s) == "1 needs you, 2 working"
+    assert status.summary(state(tab("A", "idle"))) == "All quiet"
+    assert "board" in status.summary(state(board="waiting")).lower()
+    assert "password" in status.summary(state(cmux="cmux socket password: ERROR: Invalid"))
+
+
+def test_board_line_and_update_check():
+    assert status.board_line(state(hello={"v": "abc"}), "abc") == "Board: connected, up to date"
+    assert status.board_line(state(hello={"v": "old"}), "abc") == \
+        "Board: connected, update available"
+    assert status.board_line(state(hello={"t": "hi"}), "abc") == \
+        "Board: connected, update available"
+    assert status.board_line(state(board="waiting"), "abc") == "Board: not connected"
+    assert status.board_line(state(board="paused"), "abc") == "Board: updating..."
+    assert status.needs_update(state(hello={"v": "old"}), "abc")
+    assert not status.needs_update(state(hello=None), "abc")  # unknown until it says hi

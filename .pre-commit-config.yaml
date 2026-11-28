@@ -1,0 +1,42 @@
+# Runs before every commit: `pre-commit install` once per clone (the devcontainer does it).
+# Three layers, because each catches what the others miss:
+#   gitleaks        known credential formats (tokens, keys, passwords in configs)
+#   detect-secrets  high-entropy strings and keyword heuristics; reviewed findings live in
+#                   .secrets.baseline
+#   pii-check       personal data no scanner knows: home paths, email addresses, and the
+#                   private words in .pii-denylist (gitignored: the list itself stays local)
+# Run on everything: pre-commit run --all-files
+repos:
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: (uv\.lock|package-lock\.json)$
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=512"]
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+        exclude: ^(docs/vendor|examples/vendor|lib/fonts)/
+      - id: trailing-whitespace
+        exclude: ^(docs/vendor|examples/vendor|lib/fonts)/
+
+  - repo: local
+    hooks:
+      # The installed gitleaks binary (Homebrew on the Mac; the devcontainer image has it) over
+      # the staged changes. Upstream's `gitleaks` hook builds it from Go source on first use.
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner -v
+        language: system
+        pass_filenames: false
+      - id: pii-check
+        name: pii-check (home paths, emails, .pii-denylist)
+        entry: python3 tools/pii_check.py
+        language: system
+        types: [text]

@@ -1,0 +1,101 @@
+# Workflow, testing & recovery
+
+## Staging (2026-11-26, updated 2026-11-28)
+
+The board's filesystem is `lib/` (hardware, ui, pet, fonts, boot splash) merged with
+`device/`. `make stage` builds it in `build/stage/` with `host/deviceset.py`, which refuses a
+file that exists in both and writes `deck_version.py` (a hash of the code, not of
+`config.py`). `make deploy` copies that to `/`. The deck sends the version in its `hi`
+message; the menu bar app compares it with its own copy. To check what's on the board:
+`make ls`.
+
+## Device tooling: `tools/dev.py` (2026-11-22)
+
+Host script plus device helpers in `tools/device/` (`shot.py`) and `tools/deck-device/`
+(`app.py`, regression scripts), all copied to `:/devtools/` on every run. Shots go to
+`build/shots/`. Use these instead of ad-hoc `/tmp` scripts; extend them when you need
+something new.
+
+| Command | What it does |
+|---|---|
+| `make quiet` | Hard reset with `main.py` parked: board boots to an idle REPL, nothing drawn or allocated. Then `main.py` is put back (it only autoruns at boot). |
+| `make shot PAGE=Ask` | Boots quiet, builds the deck, renders one screen through the real `main.render()` (chrome included), streams the framebuffer, writes `build/shots/Ask.png` (2x). |
+| `uv run python tools/dev.py shot Agents --setup '...'` | Same, with device code run before rendering: `p` is the screen, `m` is `main`, `app` the helper. Multi-line is fine. |
+| `uv run python tools/dev.py run tools/deck-device/completion_test.py` | Run a device script with `app` and `shot` importable. The regression scripts end with `RESULT PASS`. |
+| `make live` | Hard reset into the deck again: shots and device scripts leave a still frame that looks like a hang. |
+
+Quiet boot can silently fail when the board is out of heap (2026-11-26): the `exec` that
+renames `main.py` raises MemoryError inside mpremote, the app boots again, and every later
+test runs on a full heap (28 KB free with 33 modules loaded instead of ~200 KB and 7).
+`reset(quiet=True)` checks the module count after boot and retries; it exits if the board
+won't go quiet (replug USB).
+
+How the pieces work:
+- `tools/deck-device/app.py` imports `main.py` without starting its loop (`main.py` only runs
+  under `__main__`), so you get the built deck (`app.main`, `render()`) and `app.page(name)`
+  loads a canned snapshot. Requires a quiet boot: building the display twice needs RAM we
+  don't have.
+- Screenshots: `memoryview(display)` works on PicoGraphics v1.29 and is zero-copy (153600 B for
+  RGB565). `shot.py` hex-dumps rows over the REPL; `dev.py` decodes RGB565 as
+  `(b[0] << 8) | b[1]` (high byte first) into a PNG with Pillow. ~5 s per shot.
+- Pitfall seen: `--setup` code runs at module level of a generated script, but a list
+  comprehension inside it can't see names defined in the same exec'd snippet on MicroPython
+  (NameError). Use a plain `for` loop.
+
+When to use what:
+- Visual change (layout, a screen, a theme): `make shot`, then look at the PNG. The PNG is the
+  exact framebuffer, so it's proof of what the panel shows (minus panel colour/gamma).
+- Completion, LED or reply logic: the host tests (`make test-host`, `host/test_device_state.py`
+  runs `device/deck_state.py` on CPython) and then the two device regression scripts.
+- Timing: `tools/dev.py run` with a small script using `time.ticks_us()`; see graphics.md for
+  the numbers we already have, `tools/deck-device/bench.py` for frame costs per theme.
+
+## Never soft-reset after the display is up
+
+- Re-creating PicoGraphics/PicoVector after a **soft reset** hangs the board: the C++ objects
+  live on the MicroPython heap (frozen boot.py `cppmem`), and re-init after soft reset deadlocks.
+  Symptom: `mpremote` "could not enter raw repl", black or frozen screen.
+- Always `mpremote connect auto resume ...` (no soft reset) and `reset` (hard) to restart.
+  `make` targets, `tools/dev.py` and the menu bar app's board install do this.
+- Seen again 2026-11-27: the first version of the menu bar app's install ran
+  `mpremote connect <port> exec ...` without `resume`; the board stopped answering until a
+  replug. `tray/agent_deck_tray/board.py` now always passes `resume`, and a test checks it.
+- `resume` also means modules already imported stay cached: after copying a changed file, do a
+  hard `reset` or you test stale code.
+- `mpremote cp a b :dir/` copies into `dir/`; to place files in different directories use
+  separate `cp` commands chained with `+`. `mpremote` has no `mv`.
+
+## Recovering a hung board
+
+1. Unplug/replug USB. The port name can change (`/dev/cu.usbmodem101` -> `...2101`): use
+   `connect auto`.
+2. If `main.py` itself hangs at boot, rename it right after replug:
+   `mpremote connect auto resume exec "import os; os.rename('main.py','main_off.py')"`.
+3. A watcher that waits for a *new* port (compare `stat -f %m`) before connecting works; one that
+   only checks existence fires too early.
+4. Deploying over a running deck once left the board hung on the boot splash until a replug:
+   `make deploy` boots quiet first.
+5. A deploy that only copies some files can leave a stale `config.py` on the board if you copy
+   by hand: `make deploy` always copies the deck's own config. Check with
+   `mpremote exec "import config; print(config.FPS)"` (seen 2026-11-26: deck ran at 4 fps
+   with the new code because the old config was still there).
+6. Only one program can hold the serial port: the bridge (`make deck` or the menu bar app),
+   `make deploy`, `make shot` and `mpremote` each need it alone. `lsof /dev/cu.usbmodem101`
+   shows who has it. A second bridge once caused `could not enter raw repl`.
+
+## Mounting
+
+- `mpremote ... mount .` + reading fonts over the mount broke mpremote (UnicodeDecodeError on a
+  binary read) and left the board waiting forever. Copy files to flash instead of mounting when
+  the code loads binary assets.
+
+## Checks
+
+- `make check` = ruff + mpy-cross for every file; catches MicroPython syntax errors.
+- Editor type errors from stubs (PicoVector `Polygon.path` etc.) are stub gaps, not bugs.
+
+## Asking the user
+
+- When asking the user to confirm something on screen, never pre-select "looks good": the
+  default gets submitted when they don't answer, and we once took that as confirmation of a
+  screen that had actually crashed. Prefer `make shot` and look yourself.

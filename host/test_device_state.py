@@ -1,0 +1,142 @@
+"""Device state runs on the host without display, serial, or Pimoroni stubs."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+path = Path(__file__).resolve().parents[1] / "device" / "deck_state.py"
+spec = importlib.util.spec_from_file_location("deck_state", path)
+state = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(state)
+
+
+class Clock:
+    # Small wrap period exercises the same modular arithmetic as MicroPython ticks.
+    @staticmethod
+    def ticks_add(t, delta):
+        return (t + delta) % 65536
+
+    @staticmethod
+    def ticks_diff(a, b):
+        return (a - b + 32768) % 65536 - 32768
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    monkeypatch.setattr(state, "time", Clock)
+
+
+def test_completion_survives_resends_but_not_closed_tabs():
+    c = state.Completion()
+    tab = {"id": "A", "s": "done", "fin": 0}
+    assert c.update([tab]) == ["A"]
+    c.mark_seen()
+    assert c.update([tab]) == []
+    assert not c.new
+    c.update([])
+    assert not c.previous and not c.seen
+
+
+def test_one_seen_finish_does_not_clear_another():
+    c = state.Completion()
+    c.update([{"id": "A", "s": "done", "fin": 0}, {"id": "B", "s": "done", "fin": 0}])
+    c.update([{"id": "A", "s": "done", "sn": 1}, {"id": "B", "s": "done", "fin": 0}])
+    assert c.new == {"B"}
+
+
+def test_new_turn_finishes_between_snapshots_of_same_done_tab():
+    c = state.Completion()
+    c.update([{"id": "A", "s": "done", "fin": 0, "fid": 100}])
+    c.mark_seen()
+    assert c.update([{"id": "A", "s": "done", "fin": 0, "fid": 200}]) == ["A"]
+
+
+def test_reply_timeout_across_tick_wrap():
+    d = state.Decision({"r": "R"}, 65000)
+    replies = state.Replies()
+    assert replies.start(d, "allowed", "Bash", 65000, 1000)
+    assert not replies.expire(65530, {"R": d})
+    assert replies.expire(500, {"R": d})
+    assert d.sent == "unknown"
+    assert not replies.start(d, "allowed", "Bash", 501, 1000)
+
+
+def test_unrelated_ack_does_not_complete_reply():
+    d = state.Decision({"r": "R"}, 0)
+    r = state.Replies()
+    r.start(d, "denied", "Bash", 0, 1000)
+    assert r.ack("other", True, {"R": d}, 10) is None
+    assert d.sent == "sending"
+    assert r.ack("R", True, {"R": d}, 20)[:2] == ("denied", "Bash")
+    assert d.sent == "denied"
+
+
+def test_multi_question_selection_and_failed_ack_reset():
+    d = state.Decision({"r": "R", "k": "q", "q": [
+        {"o": ["one", "two"]}, {"o": ["a", "b"], "m": True}]}, 0)
+    assert not d.choose(True)  # first answer; advance to second question
+    assert d.qi == 1
+    assert not d.choose(True)  # tick first multi option
+    d.cur = 2
+    assert d.choose(True)  # multi-select done
+    assert d.picks == [[0], [0]]
+    r = state.Replies()
+    r.start(d, "sent", "answers", 0, 1000)
+    r.ack("R", False, {"R": d}, 100)
+    assert d.picks == [[], []] and d.qi == d.cur == 0
+    assert not d.sent and d.armed_at == 100
+
+
+def test_tap_fires_on_release_hold_repeats():
+    h = state.Hold(500, 300)
+    assert h.update(True, 0) is None
+    assert h.update(False, 100) == "tap"
+    assert h.update(True, 1000) is None
+    assert h.update(True, 1499) is None
+    assert h.update(True, 1500) == "hold"
+    assert h.update(True, 1700) is None
+    assert h.update(True, 1800) == "hold"
+    assert h.update(False, 1900) is None  # a release after a hold is not also a tap
+
+
+def tab(tid, s, d=()):
+    return {"id": tid, "s": s, "d": list(d)}
+
+
+def test_most_urgent_prefers_requests_then_unseen_finishes():
+    ws = [tab("R", "run"), tab("D", "done"), tab("E", "err"), tab("Q", "ask", ["x"])]
+    assert state.most_urgent(ws, set()) == 3
+    ws = ws[:3]
+    assert state.most_urgent(ws, {"D"}) == 1  # an unseen finish beats a seen failure
+    assert state.most_urgent(ws, {"D", "E"}) == 2
+    assert state.most_urgent(ws, set()) == 2
+    assert state.most_urgent([tab("I", "idle"), tab("R", "run")], set()) == 1
+    assert state.most_urgent([], set()) is None
+
+
+def test_led_colour_priorities():
+    def led(**kw):
+        args = dict(now=0, level=40, host=True, decision_left=None, asks=False,
+                    err_new=False, done_new=False, running=False)
+        args.update(kw)
+        return state.led_colour(**args)
+
+    amber, red, green = (40, 30, 0), (40, 0, 0), (0, 40, 10)
+    assert led() == (0, 0, 0)
+    assert led(running=True) == (0, 0, 10)
+    assert led(running=True, working=False) == (0, 0, 0)
+    assert led(done_new=True, running=True) == green
+    assert led(err_new=True, done_new=True) == red
+    assert led(asks=True, err_new=True) == amber
+    assert led(decision_left=90, err_new=True) == amber
+    assert {led(decision_left=10, now=t) for t in (0, 500)} == {amber, (0, 0, 0)}
+    assert {led(host=False, now=t) for t in (0, 1000)} == {red, (0, 0, 0)}
+    assert led(host=False, lost=False) == (0, 0, 0)
+
+
+def test_failed_run_counts_as_a_finish():
+    c = state.Completion()
+    c.update([{"id": "A", "s": "run"}])
+    assert c.update([{"id": "A", "s": "err", "fin": 0}]) == ["A"]
+    assert c.new == {"A"}

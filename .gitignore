@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+build/
+dist/
+firmware/*.uf2
+.DS_Store
+node_modules/
+
+# Private words the PII hook blocks (workspace names, employer, aliases): local only.
+.pii-denylist
+
+# qmd search index: rebuilt from .qmd/index.yml (config is committed)
+.qmd/index.sqlite
+.qmd/index.sqlite-shm
+.qmd/index.sqlite-wal

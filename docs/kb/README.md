@@ -1,0 +1,27 @@
+# Knowledge base
+
+Findings from building agent-deck on real hardware. Each entry is something we **measured or
+hit**, not general advice. Read the topic file before touching that area; add to it when you
+learn something new (keep the "why" and the number).
+
+agent-deck started inside a workshop repo next to a Wi-Fi dashboard app for the same board.
+Some entries (heap fragmentation, the TLS reserve, `make test-fx`) were measured on that
+dashboard. They are kept because the board, firmware and failure modes are the same; the
+dashboard-only commands they mention don't exist in this repo.
+
+| File | Read before |
+|---|---|
+| [cmux.md](cmux.md) | the bridge: cmux socket, events, Feed API, password mode, the USB serial link |
+| [hardware-display.md](hardware-display.md) | touching `lib/hardware.py`, screen speed, buttons, rotation |
+| [graphics.md](graphics.md) | drawing, fonts, the pet, frame rate |
+| [memory.md](memory.md) | caching data, large buffers, any `MemoryError` or lock-up |
+| [workflow.md](workflow.md) | deploying, testing on the board, recovering a hung board |
+| [practices.md](practices.md) | starting any task: how to profile, debug memory, verify visuals, scope |
+
+Conventions:
+- Device: Raspberry Pi Pico 2 W (RP2350), Pimoroni Pico Display Pack 2.0, Pimoroni MicroPython
+  `pico2_w v1.29.0-2`. Numbers are from this exact setup.
+- `[INFERENCE]` marks a claim we believe but have not measured.
+- Dates are when the finding was verified.
+- Use `docs/vendor/` (Pimoroni and MicroPython docs) as the API source of truth: old blog
+  posts often target the pre-1.29 API.

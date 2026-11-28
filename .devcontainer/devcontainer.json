@@ -1,0 +1,45 @@
+// agent-deck devcontainer. Format: https://aka.ms/devcontainer.json
+// Edit, test, lint and commit here; the board, flashing and the bridge stay on the Mac
+// (Docker Desktop can't pass USB devices through).
+{
+  "name": "agent-deck-pico",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "runArgs": ["--init"],
+
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+
+  // Commit signing: VS Code (Dev Containers) forwards the host's gpg-agent into the container
+  // when gnupg is installed in it (the image has it), so signing uses the key on the host and
+  // the secret key never enters the container. setup.sh imports the public key from GitHub.
+
+  "remoteEnv": {
+    "DO_NOT_TRACK": "1",
+    "PATH": "/home/vscode/.opencode/bin:${containerEnv:PATH}"
+  },
+
+  "remoteUser": "vscode",
+
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.formatOnSave": true,
+        "terminal.integrated.defaultProfile.linux": "zsh",
+        "terminal.integrated.profiles.linux": {
+          "zsh": { "path": "/usr/bin/zsh", "icon": "terminal-linux" }
+        }
+      },
+      "extensions": [
+        "anomalyco.opencode",
+        "eamodio.gitlens",
+        "mhutchie.git-graph",
+        "tamasfe.even-better-toml",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}

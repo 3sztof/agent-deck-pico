@@ -1,0 +1,144 @@
+SHELL := /bin/bash
+
+FW_VERSION  ?= v1.29.0-2
+FW_FILE     := pico2_w-$(FW_VERSION)-pimoroni-micropython.uf2
+FW_URL      := https://github.com/pimoroni/pimoroni-pico/releases/download/$(FW_VERSION)/$(FW_FILE)
+BOOT_VOLUME ?= /Volumes/RP2350
+FONTS_VER   ?= v1.1.1
+# Optional: PORT=/dev/cu.usbmodem101 (default: auto-detect first USB serial device)
+PORT        ?= auto
+export PORT
+
+# The board's filesystem is lib/ (hardware, ui, pet, fonts, boot splash) plus device/, merged
+# into build/stage with deck_version.py (host/deviceset.py) and copied to / on the board.
+STAGE := build/stage
+
+# Always `resume` (no soft reset): re-initialising PicoGraphics/PicoVector after a soft reset
+# hangs the board (C++ objects live on the MicroPython heap via cppmem). Use hard resets only.
+MPR := uv run --group dev mpremote connect $(PORT) resume
+DEV := uv run --group dev python tools/dev.py
+
+.PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
+	test cmux-setup cmux-check run repl reset ls df fonts tray-install hooks scan
+
+help:
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+setup: ## Install host tooling (mpremote, mpy-cross, ruff, pytest, stubs) into .venv
+	uv sync --group dev
+
+hooks: ## Install the pre-commit secret / PII scans for this clone
+	uv run --group dev pre-commit install --install-hooks
+
+scan: ## Run the secret / PII scans over every file (what the commit hook runs on staged ones)
+	uv run --group dev pre-commit run --all-files
+
+firmware: firmware/$(FW_FILE) ## Download Pimoroni MicroPython for Pico 2 W
+
+firmware/$(FW_FILE):
+	mkdir -p firmware
+	curl -fL -o $@ $(FW_URL)
+
+flash: firmware ## Copy firmware to a Pico in BOOTSEL mode (hold BOOTSEL while plugging in)
+	@test -d $(BOOT_VOLUME) || { echo "$(BOOT_VOLUME) not mounted: hold BOOTSEL and plug in USB"; exit 1; }
+	cp firmware/$(FW_FILE) $(BOOT_VOLUME)/
+
+# -march=armv7emsp: RP2350 (Cortex-M33 + FPU), so @micropython.viper/native code compiles too.
+check: ## Lint everything + compile all device code (lib/, device/) with mpy-cross
+	uv run --group dev ruff check .
+	@rm -rf build/mpy && mkdir -p build/mpy
+	@find lib device -name '*.py' -not -path '*/__pycache__/*' | while read f; do \
+		mkdir -p build/mpy/$$(dirname $$f); \
+		uv run --group dev mpy-cross -march=armv7emsp -o build/mpy/$${f%.py}.mpy $$f || exit 1; \
+	done && echo "mpy-cross: ok"
+
+stage: ## Merge lib/ + device/ into build/stage with deck_version.py (what lands on the board)
+	@v=$$(uv run --group dev python host/deviceset.py lib device $(STAGE)) && echo "staged $(STAGE), version $$v"
+
+# Parks the running deck first (quiet boot): copying over a running deck has hung it until a
+# replug. docs/kb/workflow.md.
+deploy: check stage ## Copy the deck to the board's flash and hard-reset into it
+	$(DEV) quiet
+	cd $(STAGE) && uv run --group dev mpremote connect $(PORT) resume cp -r $$(ls -A) : + reset
+
+quiet: ## Hard-reset WITHOUT starting the deck (for device scripts / profiling)
+	$(DEV) quiet
+
+live: ## Hard-reset into the deck (after shots and device tests)
+	$(DEV) live
+
+shot: ## Screenshot a screen to build/shots/<PAGE>.png, e.g. make shot PAGE=Ask [SETUP='...']
+	$(DEV) shot $(PAGE) $(if $(SETUP),--setup "$(SETUP)")
+
+deck: ## Run the bridge in the foreground (cmux <-> board; holds the port; the menu bar app does the same)
+	uv run --group dev python host/bridge.py $(if $(filter-out auto,$(PORT)),--port $(PORT))
+
+test-host: ## Bridge + device state + reporter tests (no board needed)
+	uv run --group dev pytest -q host tools
+	node --test opencode/reporter.test.js
+
+test-tray: ## Menu bar app tests (no board needed)
+	cd tray && uv run --group dev pytest -q
+
+test: test-host test-tray ## All host-side tests
+
+tray-install: ## Install the menu bar app from this checkout (uv tool) and start it at login
+	uv tool install --force ./tray && agent-deck install
+
+# cmux integration (docs: README.md "Setup"). `cmux hooks <agent> install` is idempotent.
+CMUX ?= $(or $(shell command -v cmux 2>/dev/null),/Applications/cmux.app/Contents/Resources/bin/cmux)
+# Agents with a `cmux hooks <agent> install`. Claude Code and Pi are absent on purpose: cmux's
+# wrappers inject their hooks when you start them in a cmux terminal.
+CMUX_AGENTS ?= opencode omp codex gemini cursor copilot grok kiro amp codebuddy factory qoder
+
+cmux-setup: ## Install cmux hooks for every agent on PATH, then show what the deck can do with each
+	@test -x "$(CMUX)" || { echo "cmux CLI not found (install cmux.app, or CMUX=/path/to/cmux)"; exit 1; }
+	@$(CMUX) rpc workspace.list '{}' >/dev/null 2>&1 || { echo "cmux app isn't running (or its socket isn't reachable)"; exit 1; }
+	@for a in $(CMUX_AGENTS); do \
+		bin=$$a; [ $$a = cursor ] && bin=cursor-agent; \
+		if command -v $$bin >/dev/null 2>&1; then \
+			printf '%-10s ' $$a; $(CMUX) hooks $$a install --yes 2>&1 | tail -1; \
+		fi; \
+	done
+	@for a in claude pi; do command -v $$a >/dev/null 2>&1 && printf '%-10s %s\n' $$a "hooks come from the cmux wrapper (nothing to install)"; done; true
+	@echo "Restart running agents: they load hooks at startup."
+	@$(MAKE) --no-print-directory cmux-check
+
+cmux-check: ## Show which agents have cmux hooks and whether the deck can approve their requests
+	@printf '%-10s %-8s %-14s %s\n' agent on-PATH hooks deck
+	@chk() { a=$$1; bin=$$2; file=$$3; deck=$$4; \
+		p=no; command -v $$bin >/dev/null 2>&1 && p=yes; \
+		h=missing; [ -z "$$file" ] && h=wrapper; [ -n "$$file" ] && [ -e "$$file" ] && h=installed; \
+		[ $$p = no ] && [ $$h = missing ] && return 0; \
+		printf '%-10s %-8s %-14s %s\n' $$a $$p $$h "$$deck"; }; \
+	chk claude   claude   ""                                          "approve + status"; \
+	chk opencode opencode ~/.config/opencode/plugins/cmux-feed.js     "approve + status"; \
+	chk gemini   gemini   ~/.gemini/settings.json                     "approve + status"; \
+	chk cursor   cursor-agent ~/.cursor/hooks.json                    "approve + status"; \
+	chk copilot  copilot  ~/.copilot/hooks/cmux.json                  "approve + status"; \
+	chk pi       pi       ""                                          "status + context (no approvals)"; \
+	chk codex    codex    ~/.codex/hooks.json                         "status + context (no approvals)"; \
+	chk omp      omp      ~/.omp/agent/extensions/cmux-omp-session.ts "status only (lifecycle hooks)"
+	@echo "Agents in a container / VM / plain ssh can't reach cmux: they don't show on the deck."
+
+run: ## Hard-reset and attach to the deck's output
+	$(MPR) reset
+	@sleep 2
+	$(MPR) repl
+
+repl: ## Open the MicroPython REPL
+	$(MPR) repl
+
+reset: ## Hard reset the board
+	$(MPR) reset
+
+ls: ## List files on the board
+	$(MPR) fs tree -s
+
+df: ## Show the board's flash usage
+	$(MPR) df
+
+fonts: ## Download PicoVector Roboto .af fonts into lib/fonts (the boot splash uses them)
+	mkdir -p build lib/fonts
+	curl -fL -o build/roboto.zip https://github.com/pimoroni/picovector-fonts/releases/download/$(FONTS_VER)/Roboto_AlrightFont.zip
+	unzip -o -j build/roboto.zip 'Roboto/Roboto-Regular.af' 'Roboto/Roboto-Bold.af' 'Roboto/OFL.txt' -d lib/fonts

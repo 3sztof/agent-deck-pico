@@ -1,0 +1,100 @@
+# Agent Deck menu bar app
+
+A macOS menu bar app that runs the bridge between cmux and the board for you, so you don't
+need a terminal with `make deck` open. It also shows your agents in the menu, opens their tabs
+in cmux, and puts the deck's code on the board.
+
+## Install
+
+From a checkout of this repo, with [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+make tray-install
+```
+
+That runs `uv tool install --force ./tray` (the `agent-deck` and `agent-deck-tray` commands go
+to `~/.local/bin`) and `agent-deck install`, which adds `~/Applications/Agent Deck.app`
+(Spotlight finds it), starts the app at login and starts it now. The package bundles the
+bridge (`host/`), the deck's code (`device/`) and `lib/`, so it doesn't need the checkout to
+run.
+
+Don't run `make deck` at the same time: only one program can use the board's port.
+
+## First run: cmux socket access
+
+cmux only lets programs it didn't start use its control socket in **password** mode. The app
+isn't started by cmux, so it needs that mode and the same password. If cmux refuses it, the
+**Setup guide** opens by itself; you can also open it from the menu. It checks each step live:
+
+1. **cmux is installed.**
+2. **cmux's socket is in password mode.** The button opens cmux **Settings > Automation**: set
+   **Socket control mode** to **password** and type a new password into **Socket password**.
+   Use one you don't use anywhere else.
+3. **Agent Deck has the socket password.** Type the same password into the guide's field and
+   press **Save**. The guide tries it against cmux first and only then stores it in your macOS
+   Keychain (service `agent-deck`, account `cmux-socket`). It is never shown or logged.
+4. **The board runs the current deck.** Plug the board in; if the version differs, use
+   **Install agent-deck on the board** in the menu.
+
+Any program that knows the socket password can do what the `cmux` CLI can, including typing
+into terminals and answering agent requests. The deck itself only ever sends allow-once,
+deny, plan-with-manual-edits, listed answers and "open tab". cmux's own CLI and your agents'
+hooks keep working in password mode.
+
+To undo: set Socket control mode back to **cmux processes only** in cmux and press **Forget
+password** in the guide.
+
+## The menu
+
+```
+1 needs you, 2 working
+   PICO / Restructure - NEEDS YOU (1 waiting)     click: open the tab in cmux
+   Garden planner - WORKING 12m
+   music-recs - YOUR TURN 30s ago
+---
+Board: connected, up to date
+Install agent-deck on the board
+---
+Setup guide...
+Start at login                              (tick)
+Open log
+Quit Agent Deck
+```
+
+The icon is the deck with a dot in the colour of its LED, most urgent first: amber something
+needs you, red a run failed or cmux refused the app, green an agent finished, blue working,
+grey no board, no dot all quiet.
+
+**Install agent-deck on the board** does what `make deploy` does: it pauses the bridge, stops
+the deck, copies the files shipped with the app, restarts the board and resumes the bridge
+(about a minute; the deck shows a still frame meanwhile). The deck reports its code version,
+so the menu says "update available" when the app ships a newer one. A board that never
+reported a version (deployed before versions existed) shows "update available" until the
+first install.
+
+## Commands
+
+```sh
+agent-deck status      # running?, board, board version, cmux state, log path
+agent-deck start       # start in the background (does nothing if it runs)
+agent-deck stop
+agent-deck guide       # the setup guide
+agent-deck install     # ~/Applications bundle + start at login, then start
+agent-deck uninstall   # remove those (the Keychain password stays: see above)
+```
+
+Log: `~/Library/Application Support/agent-deck/agent-deck.log` (also **Open log** in the
+menu). To remove the app completely: `agent-deck uninstall`, then `uv tool uninstall
+agent-deck-tray`.
+
+## Development
+
+```sh
+cd tray && uv run --group dev pytest -q     # or `make test-tray` from the repo root
+uv run agent-deck tray                      # run in the foreground from the checkout
+```
+
+`status.py`, `setup_checks.py`, `board.py`, `autostart.py` and `instance.py` have no UI imports
+and are tested on their own; `tray.py` (pystray, main thread) and `guide.py` (Tk, a separate
+process: on macOS both need the main thread) only display them. `hatch_build.py` bundles
+`../host`, `../device` and `../lib` into the wheel without tests.

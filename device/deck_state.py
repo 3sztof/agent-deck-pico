@@ -1,0 +1,201 @@
+"""Device completion, selection and reply state. No display or USB dependencies."""
+
+import time
+
+
+class Decision:
+    """One Feed request, retained across snapshots."""
+
+    def __init__(self, d, now):
+        self.rid = d["r"]
+        self.kind = d.get("k", "p")
+        self.agent = d.get("a", "")
+        self.head = d.get("h", "")
+        self.deadline = time.ticks_add(now, int(d.get("left", 120)) * 1000)
+        self.total = max(1, int(d.get("left", 120)))
+        self.ctx = d.get("c", "")
+        self.qs = d.get("q") or []
+        self.qi = self.cur = 0
+        self.picks = [[] for _ in self.qs]
+        self.sent = None
+        self.armed_at = now
+
+    def left_s(self, now):
+        return max(0, time.ticks_diff(self.deadline, now) // 1000)
+
+    def choose(self, right):
+        """Apply a question button; return True once all answers are ready to send."""
+        if not self.qs or self.sent:
+            return False
+        q = self.qs[self.qi]
+        opts = q.get("o") or []
+        n = len(opts) + (1 if q.get("m") else 0)
+        if not right:
+            self.cur = (self.cur + 1) % max(1, n)
+            return False
+        if q.get("m") and self.cur < len(opts):
+            p = self.picks[self.qi]
+            if self.cur in p:
+                p.remove(self.cur)
+            else:
+                p.append(self.cur)
+            return False
+        if not q.get("m"):
+            if not opts:
+                return False
+            self.picks[self.qi] = [self.cur]
+        elif not self.picks[self.qi]:
+            return False
+        if self.qi + 1 < len(self.qs):
+            self.qi += 1
+            self.cur = 0
+            return False
+        return True
+
+
+class Completion:
+    def __init__(self):
+        self.previous = {}
+        self.new = set()
+        self.seen = set()
+        self.finished = {}  # completion identity, for turns entirely between snapshots
+
+    def update(self, tabs, fresh_s=60):
+        finished = []
+        ids = set()
+        for w in tabs:
+            tid = w["id"]
+            ids.add(tid)
+            if w.get("s") in ("done", "err"):  # a finished or failed run waits for you
+                fid = w.get("fid", 0)
+                if fid and fid != self.finished.get(tid):
+                    self.new.discard(tid)
+                    self.seen.discard(tid)
+                    self.finished[tid] = fid
+                fresh = 0 <= w.get("fin", -1) <= fresh_s
+                if w.get("sn"):
+                    self.new.discard(tid)
+                    self.seen.add(tid)
+                elif self.previous.get(tid) == "run" or (fresh and tid not in self.seen):
+                    if tid not in self.new:
+                        finished.append(tid)
+                    self.new.add(tid)
+            else:
+                self.new.discard(tid)
+                self.seen.discard(tid)
+                self.finished.pop(tid, None)
+            self.previous[tid] = w.get("s")
+        for tid in list(self.previous):
+            if tid not in ids:
+                del self.previous[tid]
+                self.new.discard(tid)
+                self.seen.discard(tid)
+                self.finished.pop(tid, None)
+        return finished
+
+    def mark_seen(self):
+        self.seen.update(self.new)
+        self.new.clear()
+
+
+class Replies:
+    def __init__(self):
+        self.pending = None  # rid, success label, subtitle, deadline
+
+    def start(self, d, verb, sub, now, timeout):
+        if self.pending or d.sent:
+            return False
+        self.pending = (d.rid, verb, sub, time.ticks_add(now, timeout))
+        d.sent = "sending"
+        return True
+
+    def ack(self, rid, ok, decisions, now):
+        if not self.pending or rid != self.pending[0]:
+            return None
+        _, verb, sub, _ = self.pending
+        self.pending = None
+        d = decisions.get(rid)
+        if d:
+            if ok is True:
+                d.sent = verb
+            elif ok is False:
+                d.sent = None
+                d.qi = d.cur = 0
+                d.picks = [[] for _ in d.qs]
+                d.armed_at = now
+            else:
+                d.sent = "unknown"
+        return verb, sub
+
+    def expire(self, now, decisions):
+        if not self.pending or time.ticks_diff(now, self.pending[3]) < 0:
+            return False
+        d = decisions.get(self.pending[0])
+        if d:
+            d.sent = "unknown"
+        self.pending = None
+        return True
+
+
+class Hold:
+    """One button with two meanings: a tap fires on release, a hold fires after hold_ms
+    and then every repeat_ms while still down. A release after a hold is not a tap."""
+
+    def __init__(self, hold_ms, repeat_ms):
+        self.hold_ms, self.repeat_ms = hold_ms, repeat_ms
+        self.t0 = self.next = None
+
+    def update(self, down, now):
+        if down:
+            if self.t0 is None:
+                self.t0, self.next = now, time.ticks_add(now, self.hold_ms)
+            elif time.ticks_diff(now, self.next) >= 0:
+                self.next = time.ticks_add(now, self.repeat_ms)
+                return "hold"
+            return None
+        if self.t0 is None:
+            return None
+        tap = time.ticks_diff(self.next, time.ticks_add(self.t0, self.hold_ms)) == 0
+        self.t0 = self.next = None
+        return "tap" if tap else None
+
+
+def most_urgent(tabs, unseen):
+    """Index of the tab that needs you most: a request, then an unseen failure, an unseen
+    finish, a failure, a working tab, a finish. None when everything is idle."""
+    best, rank = None, 9
+    for i, w in enumerate(tabs):
+        s, new = w.get("s"), w["id"] in unseen
+        if w.get("d") or s == "ask":
+            r = 0
+        elif s == "err":
+            r = 1 if new else 3
+        elif s == "done":
+            r = 2 if new else 5
+        elif s == "run":
+            r = 4
+        else:
+            continue
+        if r < rank:
+            best, rank = i, r
+    return best
+
+
+def led_colour(now, level, host, decision_left, asks, err_new, done_new, running,
+               working=True, lost=True):
+    """RGB for the LED, most urgent first. decision_left: seconds left on the most urgent
+    waiting request (None = none)."""
+    k = level
+    if not host:
+        return (k, 0, 0) if lost and now % 2000 < 1000 else (0, 0, 0)
+    if decision_left is not None or asks:
+        if decision_left is not None and decision_left < 20 and now % 1000 >= 500:
+            return (0, 0, 0)  # under 20 s left: blink
+        return (k, k * 3 // 4, 0)
+    if err_new:
+        return (k, 0, 0)
+    if done_new:
+        return (0, k, k // 4)
+    if running and working:
+        return (0, 0, k // 4)
+    return (0, 0, 0)
