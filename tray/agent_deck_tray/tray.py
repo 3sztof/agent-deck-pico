@@ -1,19 +1,10 @@
 """The menu bar app: runs the bridge (cmux <-> board) and shows your agents.
 
-    3 working, 1 needs you
-      PICO / Restructure - NEEDS YOU (1 waiting)     click: open the tab in cmux
-      OC | Deck themes - WORKING 12m
-    ---
-    Board: connected, up to date
-    Install agent-deck on the board
-    ---
-    Setup guide...
-    Start at login
-    Open log
-    Quit Agent Deck
+Top level: a summary, one row per agent tab (click: open it in cmux), and only what needs
+doing (a board update, an app update). Board and Settings are submenus.
 
 The icon's dot follows the deck's LED: amber needs you, red failed / problem, green finished,
-blue working, grey no board, none idle.
+blue working, none idle. A dimmed, hollow deck means no board is connected.
 
 AppKit may only be touched from the main thread (pystray owns it): every menu and icon update
 goes through _on_main. The bridge runs in its own threads.
@@ -37,6 +28,7 @@ from agent_deck_tray import (
     paths,
     setup_checks,
     status,
+    updates,
 )
 
 log = logging.getLogger("agent-deck")
@@ -74,6 +66,8 @@ class TrayApp:
         self.dark = dark_mode()
         self.key = None
         self.busy = ""  # a board install in progress: its current step
+        self.release = updates.check(paths.state_dir() / "updates.json",
+                                     fetch=lambda repo: None)  # cached answer, no request
         self.stop = threading.Event()
         self.icon = pystray.Icon("agent-deck", icon=icons.tray_icon("noboard", self.dark),
                                  title="Agent Deck", menu=pystray.Menu(self._items))
@@ -104,7 +98,14 @@ class TrayApp:
     def _housekeeping(self):
         first_check = time.monotonic() + 4
         checked = False
+        last_update_check = 0.0
         while not self.stop.wait(5):
+            # first look at GitHub a minute after start (not during login), then hourly;
+            # updates.check itself asks at most once a day
+            if time.monotonic() - last_update_check > 3600 and \
+                    time.monotonic() > first_check + 56:
+                last_update_check = time.monotonic()
+                self._check_updates()
             dark = dark_mode()
             if dark != self.dark:
                 self.dark = dark
@@ -140,11 +141,13 @@ class TrayApp:
 
     def _refresh_now(self):
         try:
-            lv = "run" if self.busy else status.level(self.state)
-            key = (lv, self.dark)
+            lv, connected = status.icon_parts(self.state)
+            if self.busy:
+                lv, connected = "run", True
+            key = (lv, connected, self.dark)
             if key != self.key:
                 self.key = key
-                self.icon.icon = icons.tray_icon(lv, self.dark)
+                self.icon.icon = icons.tray_icon(lv, self.dark, board=connected)
             self.icon.title = "Agent Deck: " + status.summary(self.state)
             self.icon.update_menu()
         except Exception:
@@ -152,23 +155,68 @@ class TrayApp:
 
     # -- menu --
     def _items(self):
-        Item, sep = self.pystray.MenuItem, self.pystray.Menu.SEPARATOR
+        Item, Menu, sep = self.pystray.MenuItem, self.pystray.Menu, self.pystray.Menu.SEPARATOR
         st = self.state
         yield Item(status.summary(st), None, enabled=False)
         for row in status.rows(st)[:12]:
             yield Item("   " + row.label, self._opener(row.id))
+        # Only what needs doing gets a top-level line.
+        attention = ("Board: " + self.busy) if self.busy else status.board_attention(
+            st, self.version)
+        newer = updates.available(self.release, __version__)
+        if attention or newer:
+            yield sep
+        if attention:
+            yield Item(attention, self.install_board, enabled=not self.busy)
+        if newer:
+            yield Item("Update Agent Deck to {}".format(newer), self.update_app)
         yield sep
         line = ("Board: " + self.busy) if self.busy else status.board_line(st, self.version)
-        yield Item(line, None, enabled=False)
-        verb = "Update" if status.needs_update(st, self.version) else "Install"
-        yield Item("{} agent-deck on the board".format(verb), self.install_board,
-                   enabled=not self.busy)
-        yield sep
-        yield Item("Setup guide...", lambda *_: self.open_guide())
-        yield Item("Start at login", self.toggle_login,
-                   checked=lambda _: autostart.login_enabled())
-        yield Item("Open log", lambda *_: autostart.open_path(paths.log_file()))
+        verb = "Update" if status.needs_update(st, self.version) else "Reinstall"
+        yield Item("Board", Menu(
+            Item(line, None, enabled=False),
+            Item("Board code: {}".format((st.get("hello") or {}).get("v") or "unknown"),
+                 None, enabled=False),
+            Item("{} agent-deck on the board".format(verb), self.install_board,
+                 enabled=not self.busy and st.get("board") == "connected"),
+        ))
+        yield Item("Settings", Menu(
+            Item("Setup guide...", lambda *_: self.open_guide()),
+            Item("Start at login", self.toggle_login,
+                 checked=lambda _: autostart.login_enabled()),
+            Item("Check for updates", self.check_updates_now),
+            Item("Open log", lambda *_: autostart.open_path(paths.log_file())),
+            Item("Agent Deck {}".format(__version__), None, enabled=False),
+        ))
         yield Item("Quit Agent Deck", self.quit)
+
+    # -- app updates (GitHub releases) --
+    def _check_updates(self, force=False):
+        before = updates.available(self.release, __version__)
+        self.release = updates.check(paths.state_dir() / "updates.json", force=force)
+        if updates.available(self.release, __version__) != before:
+            self.refresh()
+
+    def check_updates_now(self, *_):
+        def work():
+            self._check_updates(force=True)
+            newer = updates.available(self.release, __version__)
+            if newer:
+                self.notify("Agent Deck {} is available: choose it in the menu.".format(newer))
+            elif self.release.get("latest"):
+                self.notify("Agent Deck {} is the latest.".format(__version__))
+            else:
+                self.notify("No release found on GitHub yet.")
+        threading.Thread(target=work, daemon=True).start()
+
+    def update_app(self, *_):
+        newer = updates.available(self.release, __version__)
+        if not newer:
+            return
+        try:
+            updates.start_update(newer)  # the click is the confirmation; Terminal shows it
+        except (OSError, ValueError) as e:
+            self.notify("Could not start the update: {}".format(e))
 
     def _opener(self, tab_id):
         def open_tab(*_):

@@ -89,6 +89,15 @@ def summary(state):
     return ", ".join(parts) or "All quiet"
 
 
+def icon_parts(state):
+    """(dot level, board connected) for the icon: the dot is the agents' state (or a cmux
+    problem); a missing board shows as a hollow, dimmed deck instead of hiding agent state."""
+    lv = level(state)
+    if lv == "noboard":
+        lv = "idle"
+    return lv, state.get("board") in ("connected", "paused")
+
+
 def needs_update(state, version):
     hello = state.get("hello")
     return bool(hello) and hello.get("v") != version
@@ -105,3 +114,12 @@ def board_line(state, version):
     if state.get("hello"):
         return "Board: connected, up to date"
     return "Board: connected"
+
+
+def board_attention(state, version):
+    """The one board line worth a top-level menu item, else None (the rest is in Board >)."""
+    if state.get("board") == "paused":
+        return "Board: updating..."
+    if state.get("board") == "connected" and needs_update(state, version):
+        return "Update agent-deck on the board"
+    return None

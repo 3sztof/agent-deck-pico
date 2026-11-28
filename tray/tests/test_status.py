@@ -58,3 +58,30 @@ def test_board_line_and_update_check():
     assert status.board_line(state(board="paused"), "abc") == "Board: updating..."
     assert status.needs_update(state(hello={"v": "old"}), "abc")
     assert not status.needs_update(state(hello=None), "abc")  # unknown until it says hi
+
+
+def test_icon_shows_board_connection_separately_from_agent_state():
+    assert status.icon_parts(state(tab("A", "run"))) == ("run", True)
+    assert status.icon_parts(state(tab("A", "run"), board="waiting")) == ("run", False)
+    assert status.icon_parts(state(board="waiting")) == ("idle", False)
+    assert status.icon_parts(state(tab("A", "ask"), cmux="refused")) == ("problem", True)
+    assert status.icon_parts(state(tab("A", "ask"), board="paused")) == ("ask", True)
+
+
+def test_top_level_board_line_only_when_something_needs_doing():
+    assert status.board_attention(state(hello={"v": "abc"}), "abc") is None
+    assert status.board_attention(state(hello={"v": "old"}), "abc") == \
+        "Update agent-deck on the board"
+    assert status.board_attention(state(board="waiting"), "abc") is None, \
+        "unplugged is shown by the icon, not a menu item"
+    assert status.board_attention(state(board="paused"), "abc") == "Board: updating..."
+
+
+def test_icons_differ_with_and_without_board():
+    from agent_deck_tray import icons
+
+    on = icons.tray_icon("run", board=True)
+    off = icons.tray_icon("run", board=False)
+    assert on.size == off.size == (44, 44)
+    assert on.tobytes() != off.tobytes()
+    assert icons.tray_icon("idle", board=False).getbbox() is not None
