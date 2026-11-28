@@ -5,6 +5,15 @@ your Mac. It shows what every agent is doing, lights up when one needs you or ha
 lets you allow, deny or answer an agent's request with its four buttons, without switching
 windows.
 
+<p align="center">
+  <img src="docs/demo/agent-deck.gif" width="286" alt="agent-deck: overview, a working tab, an
+  agent's reply, allowing a request by holding Y, a question, then a finished agent with the LED
+  breathing green">
+</p>
+
+<p align="center"><sub>Recorded from the board's framebuffer on made-up data (<code>make demo</code>);
+the buttons and the LED are drawn around it from what the deck pressed and commanded.</sub></p>
+
 It shows an overview plus one screen per agent tab (status, which agent, your last prompt, the
 agent's last reply). A workspace with several agent tabs gets one screen per tab, headed by the
 workspace name and the tab title (`tab 1/2`); the overview groups those tabs under their
@@ -23,6 +32,19 @@ Quick start: `make setup`, flash the firmware, `make deploy`, `make cmux-setup`,
 `make tray-install` for the menu bar app. Details in [Setup](#setup).
 
 ## Using the deck
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/demo/overview.png" width="200" alt="Overview"><br><sub>Overview</sub></td>
+    <td align="center"><img src="docs/demo/working.png" width="200" alt="A working tab"><br><sub>Working: your prompt, the tool now</sub></td>
+    <td align="center"><img src="docs/demo/idle-reply.png" width="200" alt="An idle tab"><br><sub>Idle: the agent's last reply</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/demo/request.png" width="200" alt="A permission request"><br><sub>Request: hold Y to allow</sub></td>
+    <td align="center"><img src="docs/demo/question.png" width="200" alt="A question"><br><sub>Question: X next, Y pick</sub></td>
+    <td align="center"><img src="docs/demo/done-card.png" width="200" alt="DONE card"><br><sub>Finished: DONE card, LED breathes green</sub></td>
+  </tr>
+</table>
 
 The deck has an **overview** and one **tab screen** per agent tab. The overview lists the tabs that are doing something, most urgent workspace first, each with its state, agent, model and either the current tool or how long ago it changed ("for 4m" while working, "2m ago" once done). Idle tabs fold into one line at the bottom ("3 idle: ..."); they still get a screen.
 
@@ -57,7 +79,7 @@ The deck has an **overview** and one **tab screen** per agent tab. The overview 
 |---|---|---|
 | NEEDS YOU | a request on the deck, or the agent waits for you in its terminal | amber (blinks under 20 s left) |
 | FAILED | the run failed (OpenCode, needs the optional reporter) | red until you look |
-| YOUR TURN | the agent finished a task and waits for your next prompt | green until you look |
+| YOUR TURN | the agent finished a task and waits for your next prompt | green, breathing slowly, until you look |
 | WORKING | the agent is running | dim blue |
 | NO STATUS | the OpenCode reporter for a busy session stopped; the real state is unknown | - |
 | IDLE | nothing running | off |
@@ -84,7 +106,7 @@ leaves whole excess decisions in cmux; the deck shows how many requests remain t
 Question replies use option indices, not the ASCII display labels. Deploy the device and
 restart the bridge together when upgrading from the older label-based protocol.
 
-The repo doesn't track screenshots (`build/` is gitignored). To render them on your board, see Development below.
+The screenshots and the GIF are in `docs/demo/`; `make demo` re-records them from your board (see Development).
 
 ## Setup
 
@@ -214,9 +236,10 @@ Two files, both committed (no secrets). Every option is optional; the defaults a
 | `BACKLIGHT` | `0.8` | Screen brightness, 0.0 - 1.0 |
 | `DIM_AFTER_S` | `300` | Dim after this many seconds without a press (0 = never). Never while a request or a waiting agent is on the deck; presses, new requests, finishes and new waits wake it |
 | `DIM_LEVEL` | `0.25` | Brightness while dimmed |
-| `LED` | `True` | RGB LED, most urgent first: amber request / waiting agent (blinks under 20 s left), red unseen failure, green unseen finish, dim blue working, slow red blink bridge gone. `False` = always off |
+| `LED` | `True` | RGB LED, most urgent first: amber request / waiting agent (blinks under 20 s left), red unseen failure, green unseen finish (breathing), dim blue working, slow red blink bridge gone. `False` = always off |
 | `LED_WORKING` | `True` | Dim blue while agents work and nothing needs you |
 | `LED_HOST_LOST` | `True` | Slow red blink when the bridge stops (only after it connected once) |
+| `DONE_BREATHE_MS` | `3000` | An unseen finish breathes (dims to ~12 % and back) with this period. `0` = steady green |
 | `LED_BRIGHTNESS` | `40` | 0 - 255 |
 | `MOUNT` | `"portrait"` | Physical orientation (`lib/hardware.py` ORIENTATIONS); moves the screen and the button roles together |
 | `NAV_BUTTONS` | `"bottom"` | Which button pair navigates (left: home / jump, right: next, hold for back; the screen dots row sits next to it); the other pair answers, opens the tab in cmux and scrolls |
@@ -253,6 +276,7 @@ uv run --group dev python tools/dev.py run \
     tools/deck-device/completion_test.py               # completion + LED regression checks
 uv run --group dev python tools/dev.py shot Agents \
     --setup "app.page('Multi', theme_name='glitch')"   # any screen, any theme
+make demo                                              # docs/demo/ stills + GIF, made-up data
 make live                                              # restore the deck after shots/tests
 ```
 

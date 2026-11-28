@@ -59,8 +59,17 @@ try:
     assert probe.rgb == (0, 0, 0), "closed tab must not leave an orphaned glow"
 
     k = m.LED_LEVEL
+    m.DONE_BREATHE_MS = 0  # steady, so the colour is exact
     apply(tab("A"))
     assert probe.rgb == (0, k, k // 4), "unseen finish: green"
+    m.DONE_BREATHE_MS = 3000
+    seen = set()
+    for _ in range(30):
+        m.led_update()
+        seen.add(probe.rgb[1])
+        time.sleep_ms(50)
+    assert len(seen) > 3 and max(seen) <= k and min(seen) > 0, "breathing: varies, never off"
+    m.DONE_BREATHE_MS = 0
     failed = dict(tab("F"), s="err")
     apply(tab("A"), failed)
     assert probe.rgb == (k, 0, 0), "unseen failure beats a finish: red"

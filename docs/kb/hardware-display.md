@@ -42,3 +42,15 @@
   heap (`cppmem.set_mode(cppmem.MICROPYTHON)`) and then runs `/boot.py` if present. This is why
   PicoGraphics/PicoVector objects live on the GC heap (see memory.md, workflow.md).
 - `vfs.rom_ioctl` is not available: no ROMFS in this build.
+
+## RGB LED breathing (2026-11-28)
+
+- `pimoroni.RGBLED.set_rgb(r, g, b)` maps 0..255 linearly to PWM duty at 1 kHz (common
+  anode, inverted in the driver); there is no gamma. The deck drives it at
+  `LED_BRIGHTNESS` (40 by default), so 40 is "full".
+- An unseen finish breathes: `deck_state.breath()` is a smoothstep raised triangle (no
+  float trig), peak at t = 0, floor 12 % so the LED never goes fully dark. Updated every
+  40 ms while breathing (100 ms otherwise); at level 40 adjacent steps differ by at most 6
+  duty units (host test). On the board `completion_test.py` saw more than 3 distinct green
+  levels in 1.5 s, all between 1 and 40. [INFERENCE] With linear PWM the dim end of the
+  breath looks shorter than the bright end; a gamma curve would even it out if it bothers.

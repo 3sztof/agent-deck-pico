@@ -181,10 +181,20 @@ def most_urgent(tabs, unseen):
     return best
 
 
+def breath(now, period_ms, floor=0.12):
+    """Brightness factor floor..1 for a gentle "breathing" glow: a raised cosine, peak at
+    t = 0, smooth at both ends. The LED never goes fully dark, so it reads as a glow."""
+    x = (now % period_ms) / period_ms  # 0..1
+    c = 1 - 2 * x if x < 0.5 else 2 * x - 1  # 1 -> 0 -> 1, triangle
+    c = c * c * (3 - 2 * c)  # smoothstep: eases in and out, no float trig per frame
+    return floor + (1 - floor) * c
+
+
 def led_colour(now, level, host, decision_left, asks, err_new, done_new, running,
-               working=True, lost=True):
+               working=True, lost=True, breathe_ms=0):
     """RGB for the LED, most urgent first. decision_left: seconds left on the most urgent
-    waiting request (None = none)."""
+    waiting request (None = none). breathe_ms > 0: an unseen finish breathes with that
+    period instead of glowing steadily."""
     k = level
     if not host:
         return (k, 0, 0) if lost and now % 2000 < 1000 else (0, 0, 0)
@@ -195,6 +205,8 @@ def led_colour(now, level, host, decision_left, asks, err_new, done_new, running
     if err_new:
         return (k, 0, 0)
     if done_new:
+        if breathe_ms > 0:
+            k = int(k * breath(now, breathe_ms) + 0.5)
         return (0, k, k // 4)
     if running and working:
         return (0, 0, k // 4)

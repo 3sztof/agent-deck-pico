@@ -82,6 +82,7 @@ BACKLIGHT = opt("BACKLIGHT", 0.8)
 DIM_AFTER_MS = opt("DIM_AFTER_S", 300) * 1000
 LED_WORKING = opt("LED_WORKING", True)
 LED_HOST_LOST = opt("LED_HOST_LOST", True)
+DONE_BREATHE_MS = opt("DONE_BREATHE_MS", 3000)  # an unseen finish breathes; 0 = steady
 JUMP_IDLE_MS = opt("DONE_JUMP_IDLE_S", 30) * 1000
 BACK_HOLD_MS = 500  # hold the next button this long to go back instead
 DIM_LEVEL = opt("DIM_LEVEL", 0.25)
@@ -254,8 +255,8 @@ def seen_done():
 
 def led_update(force=False):
     """Amber: a request (blinks under 20 s left) or an agent waiting in its terminal. Red: a
-    run failed and you haven't looked. Green: an unseen finish. Dim blue: working. Slow red
-    blink: no bridge. Called every loop; only writes changes."""
+    run failed and you haven't looked. Green, breathing: an unseen finish. Dim blue: working.
+    Slow red blink: no bridge. Called every loop; only writes changes."""
     global led_rgb
     now = time.ticks_ms()
     rgb = (0, 0, 0)
@@ -268,7 +269,7 @@ def led_update(force=False):
                          any(w["s"] == "err" for w in unseen),
                          any(w["s"] != "err" for w in unseen),
                          any(w["s"] == "run" for w in workspaces), LED_WORKING,
-                         LED_HOST_LOST and ever_host)
+                         LED_HOST_LOST and ever_host, DONE_BREATHE_MS)
     if force or rgb != led_rgb:
         led_rgb = rgb
         led.set_rgb(*rgb)
@@ -993,8 +994,9 @@ def run():
                 time.ticks_diff(now, last_wake) > DIM_AFTER_MS:
             dimmed = True
             display.set_backlight(DIM_LEVEL)
-        if time.ticks_diff(now, next_led) >= 0:  # blink phases need ~100 ms resolution
-            next_led = time.ticks_add(now, 100)
+        if time.ticks_diff(now, next_led) >= 0:
+            # blink phases need ~100 ms; breathing needs ~40 ms steps to look smooth
+            next_led = time.ticks_add(now, 40 if done_new and DONE_BREATHE_MS else 100)
             led_update()
 
         sec = time.time()

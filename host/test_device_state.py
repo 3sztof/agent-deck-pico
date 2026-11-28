@@ -126,7 +126,7 @@ def test_led_colour_priorities():
     assert led() == (0, 0, 0)
     assert led(running=True) == (0, 0, 10)
     assert led(running=True, working=False) == (0, 0, 0)
-    assert led(done_new=True, running=True) == green
+    assert led(done_new=True, running=True, now=0) == green, "breathing peaks at t=0"
     assert led(err_new=True, done_new=True) == red
     assert led(asks=True, err_new=True) == amber
     assert led(decision_left=90, err_new=True) == amber
@@ -140,3 +140,22 @@ def test_failed_run_counts_as_a_finish():
     c.update([{"id": "A", "s": "run"}])
     assert c.update([{"id": "A", "s": "err", "fin": 0}]) == ["A"]
     assert c.new == {"A"}
+
+
+def test_done_breathes_smoothly_between_dim_and_full():
+    def g(t, period=3000):
+        return state.led_colour(now=t, level=40, host=True, decision_left=None, asks=False,
+                                err_new=False, done_new=True, running=False,
+                                breathe_ms=period)[1]
+    peak, trough = g(0), g(1500)
+    assert peak == 40 and 3 <= trough <= 8, "never fully off: it should read as 'glowing'"
+    samples = [g(t) for t in range(0, 3000, 100)]
+    steps = [abs(a - b) for a, b in zip(samples, samples[1:], strict=False)]
+    assert max(steps) <= 6, "no visible jumps"
+    assert g(250) == g(3250), "periodic"
+    assert state.led_colour(now=1500, level=40, host=True, decision_left=None, asks=False,
+                            err_new=False, done_new=True, running=False,
+                            breathe_ms=0) == (0, 40, 10), "breathe_ms=0: steady"
+    blue = state.led_colour(now=1500, level=40, host=True, decision_left=None, asks=False,
+                            err_new=False, done_new=False, running=True, breathe_ms=3000)
+    assert blue == (0, 0, 10), "only the finish breathes"

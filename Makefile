@@ -19,7 +19,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check run repl reset ls df fonts tray-install hooks scan
+	test cmux-setup cmux-check run repl reset ls df fonts tray-install hooks scan demo
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -81,6 +81,9 @@ test-tray: ## Menu bar app tests (no board needed)
 	cd tray && uv run --group dev pytest -q
 
 test: test-host test-tray ## All host-side tests
+
+demo: ## README screenshots + GIF (docs/demo/) from the board on made-up data (bridge stopped)
+	uv run --group dev python tools/demo.py
 
 tray-install: ## Install the menu bar app from this checkout (uv tool) and start it at login
 	uv tool install --force ./tray && agent-deck install

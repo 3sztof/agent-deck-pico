@@ -78,7 +78,7 @@ DIM_LEVEL = 0.25
 # RGB LED, most urgent colour wins:
 #   amber       a request is waiting, or an agent waits in its terminal (blinks < 20 s left)
 #   red         a run failed and you haven't looked yet
-#   green       an agent finished and you haven't looked yet (DONE_LED)
+#   green       an agent finished and you haven't looked yet (DONE_LED), breathing slowly
 #   dim blue    agents are working, nothing needs you (LED_WORKING)
 #   red, slow blink  the bridge is gone (LED_HOST_LOST; only after it was connected once)
 #   off         all quiet
@@ -87,6 +87,8 @@ LED = True
 LED_BRIGHTNESS = 40
 LED_WORKING = True
 LED_HOST_LOST = True
+# An unseen finish breathes (dims and brightens) with this period, ms. 0 = steady green.
+DONE_BREATHE_MS = 3000
 
 # Shared with lib/hardware.py:
 # Physical mounting; see hardware.ORIENTATIONS. "portrait" (verified): X/Y on top, A/B below.
