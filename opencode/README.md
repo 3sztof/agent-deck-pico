@@ -1,13 +1,39 @@
-# Optional OpenCode V2 execution reporter
+# Optional OpenCode V2 reporter
 
-Reports real execution boundaries for parent and child sessions. The bridge groups them
-through cmux's existing session-to-surface bindings. Any busy child keeps its tab working;
-only a successful execution produces DONE. No directory-based terminal guesses.
+Two things cmux's own OpenCode plugin doesn't give the deck:
 
-The plugin writes atomic, metadata-only JSON files under `~/.cmuxterm/agent-deck/`.
-Files contain session/parent IDs, execution state and timestamps, renewed every 5 seconds.
-The bridge expires them after 30 seconds. Losing a busy reporter shows "status unavailable"
-rather than declaring the task finished. No prompts, answers, credentials or database reads.
+- **Real execution state for parent and child sessions.** Any busy subagent keeps its tab
+  WORKING after the main turn ends; only a successful execution produces DONE; a failed one
+  shows FAILED. Sessions are matched to cmux tabs through cmux's session bindings, never by
+  directory (another terminal may share it).
+- **What OpenCode is doing.** Your last prompt ("you asked"), the tool running now ("now:
+  bash make test") and the last block of its reply, as the deck shows them for Pi and Codex.
+  cmux's plugin sends OpenCode's prompts only sometimes and never its tools or replies to the
+  Feed (measured 2026-11-28: no prompt for 30 hours, 0 of 190 stop events with reply text;
+  `docs/kb/cmux.md`).
+
+## What it writes
+
+One JSON file per OpenCode server under `~/.cmuxterm/agent-deck/` (directory `0700`, files
+`0600`: only your user can read them), replaced atomically on every change and renewed every
+5 seconds. The bridge ignores files older than 30 seconds; losing a busy reporter shows NO
+STATUS rather than declaring the task finished. The plugin's cleanup deletes its file.
+
+Per session: session and parent ids, execution state and timestamps, and `activity`:
+
+| Field | Content | Limit |
+|---|---|---|
+| `prompt` | your last prompt (`session.inbox.enqueued`, user items only) | 400 characters |
+| `tool` | the running tool: its name plus the first line of its command, file path or URL (`session.tool.input.started` + `session.tool.called`) | 120 characters |
+| `reply` | the last finished block of the assistant's text (`session.text.ended`) | 1,200 characters |
+
+A new prompt clears the old tool and reply. Nothing else: no tool output, file contents,
+reasoning, credentials or database reads. The bridge sends this to the deck only with its
+`CONTEXT` setting on (the default), as it does for every other agent's Feed text.
+
+Prompts and replies can contain anything you typed or the agent wrote. They stay on this Mac,
+in files only your user can read, and on the deck's screen. If that's not acceptable, don't
+load the plugin (or set the bridge's `CONTEXT = False`, which hides all agents' text).
 
 ## Load
 
@@ -16,21 +42,22 @@ Add the absolute path to this directory to `plugins` in OpenCode's `opencode.jso
 ```jsonc
 {
   "plugins": [
-    "/absolute/path/to/this/repo/opencode"
+    "/absolute/path/to/agent-deck-pico/opencode"
   ]
 }
 ```
 
 Preserve your other plugin entries. OpenCode V2 reloads configuration automatically; `/reload`
-can force a reload. The existing cmux integration must also be loaded so root sessions have
-terminal bindings. The reporter runs in the local server; a remote server's files are not
-visible to the local bridge. Remove the plugin entry to uninstall; cleanup removes its file.
+can force a reload. The cmux integration (`cmux hooks opencode install`) must also be loaded
+so root sessions have terminal bindings. The reporter runs in the local server; a remote
+server's files are not visible to the local bridge. Remove the plugin entry to uninstall.
 
-Test without loading OpenCode: `node --test opencode/reporter.test.js`.
-No package installation is needed for these tests. OpenCode supplies `@opencode/plugin`
-when loading this local plugin.
+Test without loading OpenCode: `node --test opencode/reporter.test.js`. No package
+installation is needed for these tests; OpenCode supplies `@opencode/plugin` when it loads the
+plugin.
 
 API references:
 - https://opencode.ai/docs/build/plugins
 - https://opencode.ai/docs/build/plugins/server
-- https://opencode.ai/docs/openapi.json (`session.execution.*`, `Session.Info`)
+- https://opencode.ai/docs/openapi.json (`session.execution.*`, `session.inbox.enqueued`,
+  `session.tool.input.started`, `session.tool.called`, `session.text.ended`, `Session.Info`)

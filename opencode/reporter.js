@@ -9,13 +9,57 @@ export const TYPES = [
   "session.execution.failed",
   "session.execution.interrupted",
 ];
+// What the deck shows on a tab: your prompt, the tool running now, the agent's last reply.
+export const ACTIVITY_TYPES = [
+  "session.inbox.enqueued", // a prompt you sent (item.type "user")
+  "session.tool.input.started", // the tool's name (keyed by call id; .called has no name)
+  "session.tool.called", // the input of the tool that is running
+  "session.text.ended", // a finished block of the assistant's reply
+];
+const MAX_PROMPT = 400;
+const MAX_REPLY = 1200;
+const MAX_TOOL = 120;
+
+const clip = (text, max) => {
+  const t = String(text ?? "").replace(/\s+\n/g, "\n").trim();
+  return t.length > max ? t.slice(0, max - 3) + "..." : t;
+};
+
+/** One line describing a tool call: its command, file or URL, else just the name. */
+export function toolPreview(name, input) {
+  const i = input && typeof input === "object" ? input : {};
+  const detail = i.command ?? i.cmd ?? i.filePath ?? i.file_path ?? i.path ?? i.url ?? i.pattern ?? "";
+  const first = String(detail).split("\n")[0].trim();
+  return clip(first ? `${name} ${first}` : String(name ?? ""), MAX_TOOL);
+}
 
 export class Reporter {
   constructor(path, now = Date.now) {
     this.path = path;
     this.now = now;
     this.sessions = new Map();
+    this.activity = new Map(); // session id -> {prompt, tool, reply, at}
     this.writes = Promise.resolve();
+  }
+
+  // Activity: newest event wins; a prompt starts a new turn (old tool and reply cleared).
+  _act(id, at, change) {
+    const old = this.activity.get(id) ?? { prompt: "", tool: "", reply: "", at: 0 };
+    const t = at / 1000;
+    if (t < old.at) return;
+    this.activity.set(id, { ...old, ...change, at: t });
+  }
+
+  prompt(id, text, at) {
+    this._act(id, at, { prompt: clip(text, MAX_PROMPT), tool: "", reply: "" });
+  }
+
+  tool(id, name, input, at) {
+    this._act(id, at, { tool: toolPreview(name, input) });
+  }
+
+  reply(id, text, at) {
+    if (String(text ?? "").trim()) this._act(id, at, { reply: clip(text, MAX_REPLY), tool: "" });
   }
 
   record(info, state, at) {
@@ -36,9 +80,9 @@ export class Reporter {
   }
 
   write() {
-    const body = JSON.stringify({
-      v: 1, updated: this.now() / 1000, sessions: [...this.sessions.values()],
-    });
+    const sessions = [...this.sessions.values()].map(s =>
+      this.activity.has(s.id) ? { ...s, activity: this.activity.get(s.id) } : s);
+    const body = JSON.stringify({ v: 1, updated: this.now() / 1000, sessions });
     // Serialize heartbeat/event writes. Rename publishes only complete JSON to the bridge.
     this.writes = this.writes.catch(() => {}).then(async () => {
       await writeFile(this.path + ".tmp", body, { mode: 0o600 });
@@ -49,17 +93,42 @@ export class Reporter {
 }
 
 export async function startReporter(ctx, directory = join(homedir(), ".cmuxterm", "agent-deck")) {
-  await mkdir(directory, { recursive: true });
+  await mkdir(directory, { recursive: true, mode: 0o700 });
   const reporter = new Reporter(join(directory, `${process.pid}-${randomUUID()}.json`));
   const controller = new AbortController();
   let healthy = true;
+  const ours = new Map(); // session id -> belongs to this plugin's directory
+  const toolNames = new Map(); // tool call id -> tool name, until the call happens
+  const mine = async (sessionID) => {
+    if (!ours.has(sessionID)) {
+      const info = await ctx.session.get({ sessionID });
+      ours.set(sessionID, info.location.directory === ctx.location.directory);
+    }
+    return ours.get(sessionID);
+  };
   const pump = (async () => {
     try {
-      for await (const event of ctx.event.subscribe({ types: TYPES, signal: controller.signal })) {
-        const info = await ctx.session.get({ sessionID: event.data.sessionID });
-        if (info.location.directory !== ctx.location.directory) continue;
-        const state = event.type.endsWith(".started") ? "busy" : event.type.split(".").at(-1);
-        reporter.record(info, state, event.created);
+      const types = [...TYPES, ...ACTIVITY_TYPES];
+      for await (const event of ctx.event.subscribe({ types, signal: controller.signal })) {
+        const d = event.data;
+        if (!(await mine(d.sessionID))) continue;
+        if (event.type === "session.inbox.enqueued") {
+          if (d.item?.type !== "user") continue;
+          reporter.prompt(d.sessionID, d.item.payload?.text, event.created);
+        } else if (event.type === "session.tool.input.started") {
+          toolNames.set(d.id, d.name);
+          if (toolNames.size > 200) toolNames.delete(toolNames.keys().next().value);
+          continue;
+        } else if (event.type === "session.tool.called") {
+          reporter.tool(d.sessionID, toolNames.get(d.id) ?? "tool", d.input, event.created);
+          toolNames.delete(d.id);
+        } else if (event.type === "session.text.ended") {
+          reporter.reply(d.sessionID, d.text, event.created);
+        } else {
+          const info = await ctx.session.get({ sessionID: d.sessionID });
+          const state = event.type.endsWith(".started") ? "busy" : event.type.split(".").at(-1);
+          reporter.record(info, state, event.created);
+        }
         await reporter.write();
       }
     } catch (error) {

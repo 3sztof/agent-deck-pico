@@ -259,6 +259,12 @@ class Tabs:
             if not t.agent:
                 t.agent = "opencode"
 
+    def activity_for(self, sid):
+        """Prompt / tool / reply for a tab from the OpenCode reporter ({} without one).
+        Same keys as bridge._activity: a (agent), at (unix s), u, us, t, m."""
+        report = self.reports.get(sid)
+        return dict(report["deck"]) if report and report.get("deck") else {}
+
     def set_program_app(self, wid, app):
         """cmux's v1 status line `program_status=<app> · <label>` names the app behind a
         workspace's program_status records; give it to that workspace's reporting tabs."""

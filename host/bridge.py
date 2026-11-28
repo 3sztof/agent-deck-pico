@@ -391,6 +391,18 @@ class Bridge:
                 a["m"], a["t"] = it.get("reason"), None
         return act
 
+    @staticmethod
+    def _merge_activity(feed, report):
+        """The OpenCode reporter's prompt / tool / reply for a tab (unix `at`) against cmux's
+        Feed history (ISO `at`): the newer one wins, so a Feed-reporting agent that starts
+        later in the same terminal still shows its own activity."""
+        if not report:
+            return feed
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(report["at"]))
+        if feed and feed.get("at") and feed["at"] >= iso:
+            return feed
+        return dict(report, at=iso)
+
     def _decisions(self, items, act, by_dir):
         """Pending Feed items -> {tab id or 'ws:<id>': [decision]} and the pending map."""
         decs, pending = {}, {}
@@ -515,6 +527,8 @@ class Bridge:
                 a = act.get(sid) or act.get("ws:" + wid, {})
                 if t and t.name() and a.get("a") and a["a"] != t.name():
                     a = {}  # folder history from another agent (see _activity)
+                if self.context:
+                    a = self._merge_activity(a, self.tabs.activity_for(sid))
                 title = s.get("title") or w.get("title")
                 out.append(self._screen(w, t, title, sid, state, label, finished, a, ds,
                                         len(agent_tabs), i))

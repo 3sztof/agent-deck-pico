@@ -279,3 +279,18 @@ def test_service_pause_closes_the_port_and_resume_reopens(monkeypatch):
     assert svc.paused.is_set() and svc.state()["board"] == "paused"
     svc.resume()
     assert not svc.paused.is_set()
+
+
+def test_reporter_activity_fills_in_what_cmux_feed_lacks():
+    b = bridge.Bridge(None)
+    feed = {"SURF": {"a": "opencode", "at": "2026-11-28T10:00:00Z", "u": "old prompt",
+                     "us": ["old prompt"], "m": None, "t": None}}
+    rep = {"a": "opencode", "at": bridge.calendar.timegm((2026, 11, 28, 11, 0, 0)),
+           "u": "new prompt", "us": ["new prompt"], "m": "", "t": "bash make test"}
+    out = b._merge_activity(feed.get("SURF"), rep)
+    assert out["u"] == "new prompt" and out["t"] == "bash make test"
+    assert out["at"] == "2026-11-28T11:00:00Z"
+    older = dict(rep, at=bridge.calendar.timegm((2026, 11, 28, 9, 0, 0)))
+    assert b._merge_activity(feed["SURF"], older)["u"] == "old prompt", "the newer source wins"
+    assert b._merge_activity(None, rep)["t"] == "bash make test"
+    assert b._merge_activity(feed["SURF"], {}) is feed["SURF"]

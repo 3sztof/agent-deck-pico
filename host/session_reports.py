@@ -1,4 +1,8 @@
-"""Optional OpenCode execution reports, resolved through cmux's session bindings."""
+"""Optional OpenCode execution reports, resolved through cmux's session bindings.
+
+Each session may carry `activity`: {prompt, tool, reply, at}, what the deck shows on the tab
+(cmux's OpenCode plugin sends no tool use or replies to the Feed). Validated here; anything
+malformed is dropped, not the whole session."""
 
 import glob
 import json
@@ -22,12 +26,40 @@ def read(directory, now):
                         or not all(isinstance(item.get(k), (float, int))
                                    for k in ("updated", "started", "finished"))):
                     continue
+                item["activity"] = _activity(item.get("activity"))
                 old = sessions.get(item["id"])
                 if old is None or item["updated"] > old["updated"]:
                     sessions[item["id"]] = item
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue
     return sessions
+
+
+def _activity(raw):
+    if not isinstance(raw, dict) or not isinstance(raw.get("at"), (float, int)):
+        return None
+    out = {"at": float(raw["at"])}
+    for key in ("prompt", "tool", "reply"):
+        value = raw.get(key, "")
+        if not isinstance(value, str):
+            return None
+        out[key] = value[:2000]
+    return out
+
+
+def activity(items):
+    """Deck activity for one tab from its sessions' reports: the root's prompt (yours), the
+    newest tool and reply across the tab's sessions (subagents included)."""
+    acts = [(item, item["activity"]) for item in items if item.get("activity")]
+    if not acts:
+        return {}
+    roots = [a for item, a in acts if not item.get("parent")] or [a for _, a in acts]
+    prompt = max(roots, key=lambda a: a["at"])["prompt"]
+    newest = max((a for _, a in acts), key=lambda a: a["at"])
+    reply = next((a["reply"] for a in sorted((a for _, a in acts), key=lambda a: -a["at"])
+                  if a["reply"]), "")
+    return {"a": "opencode", "at": newest["at"], "u": prompt,
+            "us": [prompt] if prompt else [], "t": newest["tool"], "m": reply}
 
 
 def by_surface(sessions, bindings):
@@ -46,5 +78,5 @@ def by_surface(sessions, bindings):
     for sid, items in grouped.items():
         busy = [item for item in items if item["state"] == "busy"]
         latest = max(busy or items, key=lambda item: item["updated"])
-        out[sid] = dict(latest, count=len(busy))
+        out[sid] = dict(latest, count=len(busy), deck=activity(items))
     return out

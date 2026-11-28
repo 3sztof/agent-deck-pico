@@ -70,7 +70,7 @@ The screen dims after `DIM_AFTER_S` (5 min) without a press, unless a request or
 
 ### How the bridge decides
 
-omp sends no "finished" event, so the bridge counts an omp tab as done after `STALE_WORKING_S` (20 s) without a fresh "working" report. OpenCode reports "working" once per turn and stays WORKING until it reports idle. A subagent still running after the main turn ends isn't visible through cmux alone; load the optional reporter in [`opencode/`](opencode/README.md) to keep such tabs WORKING (it also provides FAILED and NO STATUS). Quitting an agent removes its tab from the deck: cmux reports nothing on exit, so the bridge checks whether the agent's process is still running.
+omp sends no "finished" event, so the bridge counts an omp tab as done after `STALE_WORKING_S` (20 s) without a fresh "working" report. OpenCode reports "working" once per turn and stays WORKING until it reports idle. A subagent still running after the main turn ends isn't visible through cmux alone; load the optional reporter in [`opencode/`](opencode/README.md) to keep such tabs WORKING (it also provides FAILED and NO STATUS). The reporter is also how OpenCode tabs show your prompt, the running tool and the agent's reply: cmux's OpenCode plugin doesn't send tools or replies to the Feed. Quitting an agent removes its tab from the deck: cmux reports nothing on exit, so the bridge checks whether the agent's process is still running.
 
 ### Replies
 
@@ -146,7 +146,7 @@ with `security delete-generic-password -s agent-deck -a cmux-socket`.
 | Agent, running on the Mac in a cmux terminal | Hooks come from | On the deck |
 |---|---|---|
 | Claude Code | cmux wrapper (Settings > Claude Code integration) | approve / deny, questions, plans, status |
-| OpenCode | `cmux hooks opencode install` (`~/.config/opencode/plugins/cmux-feed.js`) | approve / deny, questions, status |
+| OpenCode | `cmux hooks opencode install` (`~/.config/opencode/plugins/cmux/`) | approve / deny, questions, status; your prompt, the running tool and its reply with the optional [`opencode/`](opencode/README.md) reporter |
 | Gemini, Cursor, Copilot, Grok, Kiro, CodeBuddy, Factory, Qoder | `cmux hooks <agent> install` | approve / deny, status [INFERENCE: not tested here] |
 | Pi | cmux wrapper | status, your prompt, its reply; no approvals (cmux treats them as telemetry) |
 | Codex | `cmux hooks codex install` | same as Pi |

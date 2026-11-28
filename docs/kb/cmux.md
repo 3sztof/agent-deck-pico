@@ -246,6 +246,27 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
   history). Verified live: bridge without capability token -> snapshots, X opens the tab.
   Failures are logged once and retried; a wrong password retries every 15 s.
 
+## OpenCode activity on the deck (2026-11-28)
+
+- OpenCode tabs showed no "you asked", "now:" or reply. Counted in `feed.list` (495 items):
+  Pi and Codex send `userPrompt`, `toolUse` and `stop` with a `reason`; OpenCode (v2.3.2 with
+  cmux's `plugins/cmux/`) sent 41 `userPrompt` until 2026-11-27 14:12 UTC and none in the 30 h
+  after, never a `toolUse`, and its `stop` items have no reason. The plugin does attach
+  `context.assistantPreamble` to `Stop` hook events, but cmux stores them with
+  `redacted_fields: ["extra_fields"]`: 0 of 190 OpenCode Stop events in `events.jsonl` kept
+  the text.
+- Fix on our side: `opencode/reporter.js` also subscribes to `session.inbox.enqueued` (user
+  prompt text), `session.tool.input.started` (tool name, keyed by call id: `session.tool.called`
+  carries only the input) and `session.text.ended` (a finished block of reply text), and
+  writes `activity` {prompt, tool, reply, at} per session into its report file (capped 400 /
+  120 / 1,200 chars, files 0600). `tabs.activity_for()` takes the root session's prompt and the
+  newest tool and reply across the tab's sessions; `Bridge._merge_activity` prefers it over
+  the Feed's history when it is newer.
+- Verified live: within ~20 s of switching OpenCode's plugin path the report file carried this
+  session's running tool (`shell ...`) and its 182-character reply, and the bridge's snapshot
+  showed both for the OpenCode tab. The prompt appears from the next prompt on (the reporter
+  only sees prompts sent after it loads).
+
 ## Opening a tab from the deck (2026-11-27)
 
 - cmux socket v2: `workspace.select {workspace_id}` returns the `window_id`;

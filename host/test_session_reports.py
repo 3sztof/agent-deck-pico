@@ -61,3 +61,37 @@ def test_newest_report_wins_across_plugin_reload_files(tmp_path):
 def test_busy_report_gives_run_start(tmp_path):
     tb = load(tmp_path, [record("root", "busy", NOW + 1)])
     assert tb.run_started("SURF") == NOW
+
+
+def act(prompt="", tool="", reply="", at=NOW + 5):
+    return {"prompt": prompt, "tool": tool, "reply": reply, "at": at}
+
+
+def test_activity_follows_the_newest_session_of_a_tab(tmp_path):
+    root = dict(record("root", "busy", NOW + 4), activity=act("fix the header", "bash make test"))
+    child = dict(record("child", "busy", NOW + 6, "root"),
+                 activity=act(tool="read device/main.py", at=NOW + 6))
+    tb = load(tmp_path, [root, child])
+    a = tb.activity_for("SURF")
+    assert a["u"] == "fix the header", "your prompt comes from the root session"
+    assert a["t"] == "read device/main.py", "the newest tool, a subagent's included"
+    assert a["a"] == "opencode" and a["at"] == NOW + 6
+
+
+def test_activity_reply_and_prompt_history(tmp_path):
+    root = dict(record("root", "succeeded", NOW + 8),
+                activity=act("rename the tabs", reply="Renamed 3 tabs.", at=NOW + 8))
+    a = load(tmp_path, [root]).activity_for("SURF")
+    assert a["m"] == "Renamed 3 tabs." and a["us"] == ["rename the tabs"] and not a["t"]
+
+
+def test_malformed_activity_is_ignored(tmp_path):
+    root = dict(record("root", "busy", NOW + 4), activity={"prompt": 3, "at": "x"})
+    tb = load(tmp_path, [root])
+    assert tb.activity_for("SURF") == {}
+    assert tb.snapshot_states(now=NOW + 10)["SURF"][0] == tabs.RUN
+
+
+def test_no_reporter_no_activity(tmp_path):
+    tb = load(tmp_path, [])
+    assert tb.activity_for("SURF") == {}
