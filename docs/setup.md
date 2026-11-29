@@ -65,3 +65,49 @@ with `security delete-generic-password -s agent-deck -a cmux-socket`.
 | Anything in a container, VM or plain `ssh` | none: the hooks can't reach the Mac's cmux socket | not shown |
 
 To get a container session on the deck, run the agent itself on the Mac and keep builds and tests in the container. `cmux ssh` relays Claude Code's hooks from remote hosts (cmux docs); not tested with the deck.
+
+## Linux with herdr or cmux-tui
+
+On Linux the bridge works with [herdr](https://herdr.dev) (Omarchy's agent multiplexer) or
+[cmux-tui](https://cmux.com), the terminal version of cmux. It uses the one it runs in;
+outside both it picks herdr when `~/.config/herdr/herdr.sock` exists (Omarchy starts the
+herdr server at login), else cmux-tui when `$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists. Set
+`BACKEND` in `host/settings.py` to force one, and `SESSION` for a named session (default:
+herdr's default session, cmux-tui's `main`). No socket password: both sockets are private to
+your user.
+
+1. **Serial port.** On Arch the board's `/dev/ttyACM*` belongs to group `uucp`. Add yourself
+   once and log in again: `sudo usermod -aG uucp $USER`.
+2. **Flash and deploy** as above. `make flash` copies to `BOOT_VOLUME`, which defaults to the
+   macOS path. Pass the mount point, for example `make flash BOOT_VOLUME=/run/media/$USER/RP2350`.
+3. **Approvals.** herdr and cmux-tui see when an agent waits for approval but can't answer
+   it, so the agents ask the bridge directly over `$XDG_RUNTIME_DIR/agent-deck/deck.sock`:
+   - Claude Code: `make claude-hook` prints a hooks block. Merge it into
+     `~/.claude/settings.json` and restart Claude. The same hook sends your prompt, the
+     running tool and Claude's last reply to the deck.
+   - OpenCode: load the [`opencode/`](../opencode/README.md) plugin. It answers permission
+     prompts and choice questions, and reports state and activity per pane.
+
+   Whatever answers first wins. When you answer in the terminal, the request leaves the deck.
+   With no board connected, or after 110 s (Claude) / 120 s (OpenCode), the agent asks in its
+   terminal as usual.
+4. **Status on herdr.** herdr detects Claude, OpenCode, Codex and others by itself. Its own
+   integrations (`herdr integration install claude`, `... opencode`) make the status exact;
+   they work next to the agent-deck hook and plugin.
+5. **Run the bridge**: `make deck`, or the tray app (`make tray-install`). The tray app needs
+   the system's `libayatana-appindicator` (Omarchy has it) and shows in the panel's tray. It
+   starts at login through `~/.config/autostart/` and appears in the app launcher. The setup
+   guide window also needs Tk (`sudo pacman -S tk`).
+6. `make herdr-check [HERDR_SESSION=name]` or `make tui-check [TUI_SESSION=name]` shows the
+   session, its agents and whether the agent-deck hook and plugin are set up.
+
+| Agent, in a herdr pane or cmux-tui terminal | On the deck |
+|---|---|
+| Claude Code (with `make claude-hook`) | approve / deny, questions, plans, status, context |
+| OpenCode (with the `opencode/` plugin) | approve / deny, choice questions, status, context |
+| Codex, Pi, omp, others the multiplexer knows | status only (working, needs you, your turn) |
+
+Without the agent-deck hook or plugin, an agent still shows its status, and "needs you"
+when it waits for approval. You then answer in the terminal; the deck's "open" button jumps
+there. On herdr each agent pane is its own deck screen; "your turn" clears once you look at
+the pane in herdr.

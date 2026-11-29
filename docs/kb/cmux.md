@@ -279,6 +279,48 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
 
 ## USB serial link
 
+### Linux host with cmux-tui (2026-11-29)
+
+- Checked cmux-tui 0.1.0 (`7a0b00e`) on Omarchy. `cmux --json session current snapshot`
+  returned two workspaces and two terminal tabs. Join `tab.pane_id` → `pane.screen_id` →
+  `screen.workspace_id` for grouping. The session socket is available as `$CMUX_TUI_SOCKET`.
+- `cmux --json agent list` and `cmux --json attention list` both worked but were empty in
+  the user's sessions (no agent had hooks loaded).
+  The installed build documents per-terminal agent `status` (including unread `done`)
+  and `cmux tab <selector> focus`; both were later verified on `deck-dev` (below).
+  `cmux agent hook status` reported the OpenCode journal plugin absent.
+- The Mac bridge's `feed.list` and `extension.sidebar.snapshot` probes via `cmux raw operation`
+  both returned `validation.invalid`. No request-ID-based decision reply was found in CLI help.
+- A MicroPython USB device (`2e8a:0005`) appeared at `/dev/ttyACM2` despite having no
+  `/dev/serial/by-id` entry. Its tty was `0660 root:uucp`, with no user ACL and the current
+  user outside `uucp`. Enumeration alone does not verify deck firmware or serial access.
+- Raw protocol/2 (2026-11-29, isolated session `cmux server start --session deck-dev`): one
+  JSON line per request, `{"protocol":"cmux.protocol/2","type":"request","id","operation",
+  "params"}`, no auth on the 0600 socket. Every session operation needs `machine` and
+  `session` ids (from `machine.list`, `session.list`); without them: `validation.invalid`
+  "required selector is missing". Mutations need `idempotency_key`.
+- `session.snapshot` returns workspaces, screens, panes, tabs, terminals, agents and
+  notifications in one read. `agents[].state` is working | blocked | idle | done (= ended) |
+  unknown; the CLI's `done` status is idle plus an unread notification on that terminal.
+  `extra.agent` names the adapter ("claude"). `tab.focus {tab}` switched the focused
+  workspace too; verified on a second workspace.
+- Journal (`session.journal.subscribe`, `max_sensitivity: "sensitive"` over the local
+  socket): `agent.turn.started`, `agent.state.changed`, `agent.approval.requested`
+  (tool name only), `agent.turn.completed`, `notification.create/ack`. `prompt`,
+  `tool_input` and `last_assistant_message` came back `[redacted]` even over the raw Unix
+  socket, so context comes from agent-side hooks (host/agent_hook.py, opencode/deck.js).
+- cmux-tui never answers approval requests (no reply operation among the 127 in
+  `resource-operations-v2.json`). The bridge's own socket (host/approvals.py) does it:
+  synthetic Claude events through `host/agent_hook.py` got `allow`, AskUserQuestion
+  `updatedInput.answers`, ExitPlanMode `setMode default`; "always" was refused with
+  `mode`. Not yet tested with a real Claude or OpenCode process, or with the board.
+- `notification.ack` with our client id added it to `read_by`, but `unread` stayed true.
+  The bridge doesn't ack; a tab stays "your turn" until you read it in cmux-tui.
+- Tray on Hyprland/Omarchy (2026-11-29): pystray's default was the X11 backend. With
+  PyGObject in the venv and `PYSTRAY_BACKEND=appindicator`, an icon registered with the
+  shell's `org.kde.StatusNotifierWatcher`. The system Python had no Tk (`libtk8.6.so`
+  missing), so the setup guide window needs `pacman -S tk`.
+
 - Byte-budget and answer-identity checks (2026-11-27): a bounded eight-tab snapshot with
   context and no decisions previously serialized to 9,210 bytes, beyond the 6,144-byte
   receiver. `host/snapshots.py` now budgets the encoded JSON plus newline, removing context
