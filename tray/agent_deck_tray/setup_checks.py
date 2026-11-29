@@ -91,6 +91,72 @@ def password_works(password=None, login=login):
                  "> Automation below and press Save.")
 
 
+def tui_running(path=None, connect=None):
+    """cmux-tui (Linux): the session socket the bridge uses answers."""
+    import cmux_tui
+
+    path = path or cmux_tui.socket_path()
+    title = "cmux-tui is running"
+    try:
+        (connect or (lambda p: cmux_tui.Client(p).ping()))(path)
+    except (OSError, RuntimeError, ValueError, KeyError, IndexError) as e:
+        return Check(False, title, "{}: {}".format(path, e),
+                     "Start cmux (`cmux`, or `cmux server start --session main`). For another "
+                     "session set SESSION in host/settings.py.")
+    return Check(True, title, path)
+
+
+def herdr_running(path=None, connect=None):
+    """herdr (Linux, Omarchy): the session socket the bridge uses answers."""
+    import herdr
+
+    path = path or herdr.socket_path()
+    title = "herdr is running"
+    try:
+        (connect or (lambda p: herdr.Client(p).ping()))(path)
+    except (OSError, RuntimeError, ValueError) as e:
+        return Check(False, title, "{}: {}".format(path, e),
+                     "Start herdr (`herdr`; Omarchy starts its server at login). For another "
+                     "session set SESSION in host/settings.py.")
+    return Check(True, title, path)
+
+
+def multiplexer_running():
+    """The check for the backend the bridge will use (cmux-tui or herdr)."""
+    import bridge
+
+    return herdr_running() if bridge.backend() == "herdr" else tui_running()
+
+
+def pico_ports(sysfs="/sys/class/tty"):
+    """/dev/ttyACM* devices with the Raspberry Pi USB vendor id (2e8a), like the bridge."""
+    import glob
+
+    out = []
+    for tty in sorted(glob.glob(os.path.join(sysfs, "ttyACM*"))):
+        try:
+            with open(os.path.join(tty, "device", "..", "idVendor")) as f:
+                if f.read().strip().lower() == "2e8a":
+                    out.append("/dev/" + os.path.basename(tty))
+        except OSError:
+            continue
+    return out
+
+
+def serial_access(ports=None, access=os.access):
+    """Linux: the board's tty is root:uucp 0660 on Arch; the user needs that group."""
+    title = "Agent Deck may open the board's serial port"
+    ports = pico_ports() if ports is None else ports
+    if not ports:
+        return Check(False, title, "No Pico (USB vendor 2e8a) on /dev/ttyACM*.",
+                     "Plug the Pico into USB.")
+    if any(access(p, os.R_OK | os.W_OK) for p in ports):
+        return Check(True, title)
+    return Check(False, title, "You can't open {}.".format(", ".join(ports)),
+                 "Add yourself to the port's group (Arch: `sudo usermod -aG uucp $USER`), "
+                 "then log out and in again.")
+
+
 def board(state, version):
     title = "The board runs the current deck"
     if state.get("board") == "paused":

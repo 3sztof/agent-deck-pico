@@ -1,10 +1,14 @@
-"""Start at login (a per-user LaunchAgent) and an app bundle in ~/Applications, so Spotlight
-and Launchpad find Agent Deck. macOS only; nothing needs admin rights.
+"""Start at login and an app entry, so the launcher finds Agent Deck. Nothing needs admin rights.
+
+macOS: a per-user LaunchAgent and an app bundle in ~/Applications (Spotlight, Launchpad).
+Linux: an XDG autostart entry (~/.config/autostart) and a desktop entry in
+~/.local/share/applications (app launchers such as Walker, rofi, GNOME).
 
 The bundle's launcher runs `agent-deck start`, which starts the tray in the background and
 exits: if the bundle's own process became the tray, macOS would treat it as a hung app.
 """
 
+import os
 import plistlib
 import shlex
 import shutil
@@ -33,12 +37,39 @@ def start_command():
     return [exe, "start"] if exe else [sys.executable, "-m", "agent_deck_tray", "start"]
 
 
+MAC = sys.platform == "darwin"
+
+
+def _xdg(var, default):
+    return Path(os.environ.get(var) or Path.home() / default)
+
+
 def agent_path():
+    if not MAC:
+        return _xdg("XDG_CONFIG_HOME", ".config") / "autostart" / (LABEL + ".desktop")
     return Path.home() / "Library" / "LaunchAgents" / (LABEL + ".plist")
 
 
 def app_path():
+    if not MAC:
+        return _xdg("XDG_DATA_HOME", ".local/share") / "applications" / (LABEL + ".desktop")
     return Path.home() / "Applications" / (NAME + ".app")
+
+
+def desktop_entry(cmd, autostart=False):
+    """A freedesktop.org desktop entry that runs cmd."""
+    def quote(a):
+        if not any(c in a for c in " \t\n\"'\\><~|&;$*?#()`"):
+            return a
+        return '"' + a.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`") \
+            .replace("$", "\\$") + '"'
+    lines = ["[Desktop Entry]", "Type=Application", "Name=" + NAME,
+             "Comment=USB status deck for your coding agents",
+             "Exec=" + " ".join(quote(a).replace("%", "%%") for a in cmd),
+             "Terminal=false", "Categories=Utility;Development;"]
+    if autostart:
+        lines += ["X-GNOME-Autostart-enabled=true", "NoDisplay=true"]
+    return "\n".join(lines) + "\n"
 
 
 def launch_agent_plist(cmd):
@@ -63,7 +94,10 @@ def login_enabled():
 def enable_login():
     p = agent_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(launch_agent_plist(tray_command()))
+    if MAC:
+        p.write_bytes(launch_agent_plist(tray_command()))
+    else:
+        p.write_text(desktop_entry(tray_command(), autostart=True))
     return p
 
 
@@ -90,6 +124,11 @@ def info_plist(version):
 
 
 def write_app(version, path=None, cmd=None):
+    if not MAC:
+        path = path or app_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(desktop_entry(cmd or start_command()))
+        return path
     path = path or app_path()
     contents = path / "Contents"
     (contents / "MacOS").mkdir(parents=True, exist_ok=True)
@@ -110,11 +149,14 @@ def write_app(version, path=None, cmd=None):
 
 def remove_app():
     p = app_path()
-    if p.exists():
+    if p.is_dir():
         shutil.rmtree(p)
+        return True
+    if p.exists():
+        p.unlink()
         return True
     return False
 
 
 def open_path(path):
-    subprocess.Popen(["open", str(path)])
+    subprocess.Popen(["open" if MAC else "xdg-open", str(path)])

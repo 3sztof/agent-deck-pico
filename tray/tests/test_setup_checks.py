@@ -39,3 +39,36 @@ def test_board_check_compares_versions():
     assert not r.ok and "Install" in r.fix
     r = sc.board({"board": "waiting", "hello": None}, "abc")
     assert not r.ok and "USB" in r.fix
+
+
+def test_tui_check():
+    assert sc.tui_running("/s.sock", connect=lambda p: {"machine": "m"}).ok
+    def down(p):
+        raise ConnectionRefusedError("refused")
+    r = sc.tui_running("/s.sock", connect=down)
+    assert not r.ok and "/s.sock" in r.detail and "cmux" in r.fix
+
+
+def test_serial_access_check():
+    assert sc.serial_access(ports=["/dev/ttyACM0"], access=lambda p, m: True).ok
+    r = sc.serial_access(ports=["/dev/ttyACM0"], access=lambda p, m: False)
+    assert not r.ok and "uucp" in r.fix
+    assert not sc.serial_access(ports=[]).ok
+
+
+def test_herdr_check():
+    assert sc.herdr_running("/h.sock", connect=lambda p: {"type": "pong"}).ok
+    def down(p):
+        raise FileNotFoundError("missing")
+    r = sc.herdr_running("/h.sock", connect=down)
+    assert not r.ok and "/h.sock" in r.detail and "herdr" in r.fix
+
+
+def test_pico_ports_only_raspberry_pi_vendor(tmp_path):
+    for name, vid in (("ttyACM0", "2e8a"), ("ttyACM1", "1963")):
+        dev = tmp_path / ("usb-" + name)
+        (dev / "tty").mkdir(parents=True)
+        (dev / "idVendor").write_text(vid + "\n")
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "device").symlink_to(dev / "tty")
+    assert sc.pico_ports(str(tmp_path)) == ["/dev/ttyACM0"]

@@ -13,7 +13,9 @@ repo is public, without anything) the check just finds nothing.
 import json
 import re
 import shlex
+import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 
@@ -107,6 +109,11 @@ def start_update(version):
     """Open Terminal: install the release, then restart the app."""
     cmd = shlex.join(update_command(version))
     script = "{} && agent-deck stop; agent-deck start; sleep 3".format(cmd)
+    if sys.platform != "darwin":
+        term = shutil.which("xdg-terminal-exec")
+        argv = [term, "sh", "-c", script] if term else ["sh", "-c", script]
+        subprocess.Popen(argv, start_new_session=True)
+        return
     command = script.replace("\\", "\\\\").replace('"', '\\"')
     subprocess.Popen(["osascript", "-e", 'tell application "Terminal" to do script "{}"'
                       .format(command), "-e", 'tell application "Terminal" to activate'])

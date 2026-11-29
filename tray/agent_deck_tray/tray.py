@@ -11,6 +11,7 @@ goes through _on_main. The bridge runs in its own threads.
 """
 
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -35,6 +36,8 @@ log = logging.getLogger("agent-deck")
 
 
 def dark_mode():
+    if sys.platform != "darwin":
+        return True  # Waybar / most Linux panels are dark; the icon reads on both
     try:
         r = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"],
                            capture_output=True, text=True, timeout=3)
@@ -54,12 +57,15 @@ def _on_main(fn):
 
 class TrayApp:
     def __init__(self):
+        if sys.platform.startswith("linux"):  # SNI tray, not the X11 fallback (no Wayland)
+            os.environ.setdefault("PYSTRAY_BACKEND", "appindicator")
         import pystray
 
         self.pystray = pystray
         # Same process reads and writes the Keychain item: no "allow access" prompts later.
-        bridge.keychain_password = keychain.get
-        self.bridge = bridge.Bridge(bridge.Cmux(), context=settings.CONTEXT)
+        if sys.platform == "darwin":
+            bridge.keychain_password = keychain.get
+        self.bridge = bridge.create(context=settings.CONTEXT)
         self.service = bridge.Service(self.bridge, on_state=self._on_state)
         self.version = board.version()
         self.state = self.service.state()

@@ -86,6 +86,8 @@ def cmd_uninstall(args):
         print("Removed the login item.")
     if autostart.remove_app():
         print("Removed {}".format(autostart.app_path()))
+    if sys.platform != "darwin":
+        return 0
     print("The socket password stays in the Keychain: remove it from the setup guide "
           "('Forget password') or with `security delete-generic-password -s agent-deck "
           "-a cmux-socket`.")
