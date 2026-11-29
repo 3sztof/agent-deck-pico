@@ -14,7 +14,9 @@ hook ask the bridge directly:
 
 One request per connection. A hook that disconnects (its agent answered in the terminal,
 or it timed out) withdraws its request. The socket lives in a directory only this user can
-open ($XDG_RUNTIME_DIR/agent-deck, else <tmp>/agent-deck-<uid>).
+open ($XDG_RUNTIME_DIR/agent-deck, else ~/.local/state/agent-deck/run; never a shared /tmp
+path another user could create first). Clients check the directory and, over the socket,
+that the bridge runs as the same user (peer_ok) before sending anything.
 """
 
 import json
@@ -22,7 +24,7 @@ import os
 import select
 import socket
 import stat
-import tempfile
+import struct
 import threading
 import time
 import uuid
@@ -30,6 +32,7 @@ import uuid
 MAX_LINE = 256 * 1024
 DEFAULT_TIMEOUT_S = 120
 MAX_TIMEOUT_S = 600
+MAX_CONNECTIONS = 32
 DELIVERY_TIMEOUT_S = 5
 KINDS = ("p", "q", "x")
 
@@ -41,17 +44,50 @@ def socket_path(env=None):
     base = env.get("XDG_RUNTIME_DIR")
     if base:
         return os.path.join(base, "agent-deck", "deck.sock")
-    return os.path.join(tempfile.gettempdir(), "agent-deck-{}".format(os.getuid()), "deck.sock")
+    state = env.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(state, "agent-deck", "run", "deck.sock")
+
+
+def private_dir_ok(path):
+    """The directory is a real directory owned by this user that nobody else can open."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & 0o077
 
 
 def _private_dir(path):
-    """Create the socket's directory 0700, or refuse one that another user could reach."""
+    """Create the socket's directory 0700, or refuse one that another user could reach
+    (no chmod: it may be a directory we didn't create)."""
     os.makedirs(path, mode=0o700, exist_ok=True)
-    st = os.lstat(path)
-    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
-        raise PermissionError("{} is not a directory owned by this user".format(path))
-    if st.st_mode & 0o077:
-        os.chmod(path, 0o700)
+    if not private_dir_ok(path):
+        raise PermissionError("{} must be a directory only this user can open (0700)".format(path))
+
+
+def peer_ok(sock):
+    """The process at the other end of a Unix socket runs as this user (Linux SO_PEERCRED;
+    elsewhere the private directory has to do)."""
+    cred = getattr(socket, "SO_PEERCRED", None)
+    if cred is None:
+        return True
+    try:
+        _pid, uid, _gid = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, cred, 12))
+    except OSError:
+        return False
+    return uid == os.getuid()
+
+
+def _alive(path):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(1)
+    try:
+        s.connect(path)
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
 
 
 class Pending:
@@ -139,8 +175,9 @@ def parse(line):
         for q in qs:
             if not isinstance(q, dict) or not isinstance(q.get("options"), list):
                 return None
-            opts = [{"label": o["label"][:200]} for o in q["options"]
-                    if isinstance(o, dict) and isinstance(o.get("label"), str) and o["label"]]
+            opts = [{"label": o["label"]} for o in q["options"]  # exact: answers match by label
+                    if isinstance(o, dict) and isinstance(o.get("label"), str)
+                    and 0 < len(o["label"]) <= 200]
             if not opts or len(opts) != len(q["options"]):
                 return None
             clean.append({"prompt": _text(q.get("prompt"), 1000),
@@ -162,9 +199,13 @@ class Server:
         self.pending = {}  # rid -> Pending
         self.activity = {}  # terminal -> {a, at, u, us, t, m}
         self.sock = None
+        self.inode = None
+        self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
 
     def start(self, stop):
         _private_dir(os.path.dirname(self.path))
+        if _alive(self.path):
+            raise OSError("another bridge already serves {}".format(self.path))
         try:
             os.unlink(self.path)
         except FileNotFoundError:
@@ -172,6 +213,7 @@ class Server:
         s = socket.socket(socket.AF_UNIX)
         s.bind(self.path)
         os.chmod(self.path, 0o600)
+        self.inode = os.stat(self.path).st_ino
         s.listen(16)
         s.settimeout(0.5)
         self.sock = s
@@ -186,16 +228,28 @@ class Server:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self.handle, args=(conn,), daemon=True).start()
+            if not self.slots.acquire(blocking=False):
+                conn.close()  # too many at once: that hook asks in its terminal
+                continue
+            threading.Thread(target=self._handle_slot, args=(conn,), daemon=True).start()
         try:
             self.sock.close()
-            os.unlink(self.path)
+            if os.stat(self.path).st_ino == self.inode:  # still ours, not a newer bridge's
+                os.unlink(self.path)
         except OSError:
             pass
+
+    def _handle_slot(self, conn):
+        try:
+            self.handle(conn)
+        finally:
+            self.slots.release()
 
     def handle(self, conn, now=time.time):
         try:
             conn.settimeout(5)
+            if not peer_ok(conn):
+                return
             msg = parse(_readline(conn))
             if msg is None:
                 return
@@ -224,14 +278,13 @@ class Server:
             except OSError:
                 pass
 
-    @staticmethod
-    def _wait(p, now):
-        """Until answered, withdrawn (hook hung up) or past its timeout."""
+    def _wait(self, p, now):
+        """Until answered, withdrawn (hook hung up), past its timeout or the deck is gone."""
         while not p.closed.wait(0.25):
             with p.lock:
                 if p.answered:
                     continue
-                if p.left(now()) <= 0:
+                if p.left(now()) <= 0 or not self.ready():
                     try:
                         p.conn.sendall(b'{"t": "pass"}\n')
                     except OSError:

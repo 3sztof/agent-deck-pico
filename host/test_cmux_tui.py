@@ -332,3 +332,99 @@ def test_parse_rejects_malformed():
     assert approvals.parse(json.dumps(bad_q)) is None
     ok = approvals.parse(json.dumps({"v": 1, "t": "ask", "kind": "p", "timeout": 10 ** 6}))
     assert ok["timeout"] == approvals.MAX_TIMEOUT_S
+
+
+# -- review fixes (2026-11-29) --
+
+def test_socket_fallback_is_not_shared_tmp(monkeypatch):
+    p = approvals.socket_path({"XDG_STATE_HOME": "/st"})
+    assert p == "/st/agent-deck/run/deck.sock"
+
+
+def test_server_refuses_open_directory_without_chmod(tmp_path):
+    d = tmp_path / "open"
+    d.mkdir(mode=0o755)
+    d.chmod(0o755)
+    with pytest.raises(PermissionError):
+        approvals.Server(path=str(d / "deck.sock")).start(threading.Event())
+    assert d.stat().st_mode & 0o777 == 0o755, "never chmods a directory it didn't create"
+
+
+def test_hook_skips_a_directory_others_can_open(tmp_path, monkeypatch):
+    d = tmp_path / "planted"
+    d.mkdir()
+    d.chmod(0o777)
+    monkeypatch.setenv("AGENT_DECK_SOCKET", str(d / "deck.sock"))
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(str(d / "deck.sock"))
+    s.listen(1)
+    assert agent_hook._send({"t": "ask"}, wait=True) is None
+    s.settimeout(0.2)
+    with pytest.raises(OSError):
+        s.accept()
+    s.close()
+
+
+def test_peer_is_this_user():
+    a, b = socket.socketpair()
+    assert approvals.peer_ok(a)
+    a.close()
+    b.close()
+
+
+def test_second_bridge_refuses_and_keeps_the_first_socket(live):
+    with pytest.raises(OSError, match="another bridge"):
+        approvals.Server(path=live.path).start(threading.Event())
+    assert os.path.exists(live.path)
+
+
+def test_deck_gone_releases_pending(live):
+    up = [True]
+    live.ready = lambda: up[0]
+    t, out = run_hook({"hook_event_name": "PermissionRequest", "session_id": "s-1",
+                       "tool_name": "Bash", "tool_input": {"command": "ls"}})
+    wait_pending(live)
+    up[0] = False
+    t.join(3)
+    assert not t.is_alive() and out.getvalue() == ""
+
+
+def test_long_labels_are_rejected_not_cut():
+    q = {"v": 1, "t": "ask", "kind": "q",
+         "questions": [{"options": [{"label": "x" * 201}, {"label": "ok"}]}]}
+    assert approvals.parse(json.dumps(q)) is None
+
+
+def test_hook_rejects_several_labels_for_single_select():
+    q = {"tool_name": "AskUserQuestion", "tool_input": {"questions": [
+        {"question": "DB?", "multiSelect": False, "options": [{"label": "A"}, {"label": "B"}]}]}}
+    assert agent_hook.decision(q, {"t": "answer", "labels": [["A", "B"]]}) is None
+    assert agent_hook.decision(q, {"t": "answer", "labels": ["A"]}) is None
+
+
+def test_client_recovers_when_session_list_is_empty_at_first(tmp_path):
+    path = str(tmp_path / "c.sock")
+    srv = socket.socket(socket.AF_UNIX)
+    srv.bind(path)
+    srv.listen(4)
+    sessions = [[], [{"id": "s1"}]]
+
+    def serve():
+        for _ in range(2):
+            conn, _ = srv.accept()
+            f = conn.makefile("rwb")
+            for line in f:
+                req = json.loads(line)
+                op = req["operation"]
+                res = ([{"id": "m1"}] if op == "machine.list" else
+                       sessions.pop(0) if op == "session.list" else {"workspaces": []})
+                f.write((json.dumps({"id": req["id"], "ok": True, "result": res}) + "\n").encode())
+                f.flush()
+            conn.close()
+    threading.Thread(target=serve, daemon=True).start()
+    c = cmux_tui.Client(path)
+    with pytest.raises(cmux_tui.ProtocolError):
+        c.call("session.snapshot")
+    assert c.f is None
+    assert c.call("session.snapshot") == {"workspaces": []}
+    srv.close()

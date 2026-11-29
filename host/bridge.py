@@ -663,7 +663,7 @@ def snapshot_or_none(bridge, state):
     recovers by itself when cmux comes back or the password is fixed."""
     try:
         snap = bridge.snapshot()
-    except (OSError, RuntimeError, ValueError) as e:
+    except Exception as e:  # a malformed backend reply must not stop the bridge
         msg = str(e) or type(e).__name__
         if msg != state.get("err"):
             log("cmux:", msg)

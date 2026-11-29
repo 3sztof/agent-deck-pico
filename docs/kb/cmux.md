@@ -358,3 +358,10 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
 - `make deploy` copies files and then resets. Once the deck runs and holds a soft-reset-hostile
   display, a deploy can leave the board hung on the boot splash (seen 2026-11-26: board didn't
   answer USB until a replug). Park first: `make quiet`, then deploy, as for the dashboard.
+- Security review of the approval socket (2026-11-29): the old fallback without
+  `$XDG_RUNTIME_DIR` was `/tmp/agent-deck-<uid>/`, which another local user could create
+  first. The hook and plugin connected without checking, so a planted socket could have read
+  requests and answered them. The fallback is now `~/.local/state/agent-deck/run/`. Clients
+  require a 0700 directory owned by the user, and on Linux both ends check `SO_PEERCRED`
+  for the same uid. A second bridge refuses to start instead of deleting the first one's
+  socket. Pending requests get "pass" as soon as the board goes away.

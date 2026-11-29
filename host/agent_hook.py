@@ -25,10 +25,16 @@ TIMEOUT_S = 110  # below the hook's configured timeout (make claude-hook: 120 s)
 
 
 def _send(msg, wait):
+    path = approvals.socket_path()
+    if not approvals.private_dir_ok(os.path.dirname(path)):
+        return None  # missing, or a directory another user could have planted
     s = socket.socket(socket.AF_UNIX)
     s.settimeout(5)
     try:
-        s.connect(approvals.socket_path())
+        s.connect(path)
+        if not approvals.peer_ok(s):
+            s.close()
+            return None
         s.sendall((json.dumps(dict(msg, v=1)) + "\n").encode())
         if not wait:
             return None
@@ -100,8 +106,11 @@ def decision(event, answer):
             return None
         answers = {}
         for q, picked in zip(qs, labels, strict=True):
-            allowed = {o.get("label") for o in q.get("options") or []}
-            if not picked or any(p not in allowed for p in picked):
+            if not isinstance(q, dict) or not isinstance(picked, list) or not picked:
+                return None
+            allowed = {o.get("label") for o in q.get("options") or [] if isinstance(o, dict)}
+            if any(p not in allowed for p in picked) or (len(picked) > 1
+                                                         and not q.get("multiSelect")):
                 return None
             answers[q.get("question")] = ", ".join(picked)  # Claude's multi-select format
         d = {"behavior": "allow", "updatedInput": dict(ti, answers=answers)}

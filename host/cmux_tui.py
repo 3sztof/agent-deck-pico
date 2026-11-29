@@ -87,7 +87,12 @@ class Client:
         s.connect(self.path)
         self.f = s.makefile("rwb")
         self.sel = None
-        self.sel = selectors(self._call)
+        try:
+            self.sel = selectors(self._call)
+        except BaseException:
+            self.f = None  # e.g. no session yet while cmux-tui starts: reconnect next time
+            s.close()
+            raise
 
     def _call(self, op, params=None, mutation=False):
         self.n += 1
@@ -120,7 +125,7 @@ class Client:
                     if self.f is None:
                         self._connect()
                     return self._call(op, dict(self.sel, **(params or {})), mutation)
-                except (OSError, ConnectionError, ValueError):
+                except (OSError, ConnectionError, ValueError, TypeError):
                     self.f = None
                     if attempt == 2 or mutation:
                         raise
@@ -175,13 +180,16 @@ def journal_stream(path, on_item, stop, kinds=None):
                     msg = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(msg, dict):
+                    continue
                 if msg.get("type") == "stream_item":
                     cursor = msg.get("cursor") or cursor
                     on_item(msg.get("item") or {})
                 elif msg.get("type") == "stream_end":
                     cursor = msg.get("cursor") or cursor
                     break
-        except (OSError, ValueError, ProtocolError, KeyError, IndexError) as e:
+        except (OSError, ValueError, ProtocolError, KeyError, IndexError, TypeError,
+                AttributeError) as e:
             if "cursor" in str(e):
                 cursor = None  # expired or from an older session generation
             log("cmux-tui journal:", e)
@@ -271,7 +279,8 @@ class TuiBridge:
         """OpenCode reporter files with a terminal id -> {terminal: report}."""
         sessions = session_reports.read(session_reports.DIRECTORY, now)
         bindings = {sid: item["terminal"] for sid, item in sessions.items()
-                    if item.get("terminal") and not item.get("parent")}
+                    if isinstance(item.get("terminal"), str) and item["terminal"]
+                    and not item.get("parent")}
         return session_reports.by_surface(sessions, bindings)
 
     def _state(self, agent, report, unread, now):
@@ -296,7 +305,11 @@ class TuiBridge:
     def snapshot(self):
         self.drain()
         now = time.time()
-        snap = self.client.call("session.snapshot")
+        raw = self.client.call("session.snapshot") or {}
+        snap = {k: [x for x in raw.get(k) or [] if isinstance(x, dict) and x.get("id")]
+                for k in ("workspaces", "screens", "panes", "tabs", "terminals")}
+        snap["agents"] = [a for a in raw.get("agents") or [] if isinstance(a, dict)]
+        snap["notifications"] = [n for n in raw.get("notifications") or [] if isinstance(n, dict)]
         pending, live = self.server.snapshot()
         self.reports = self._reports(now) if os.path.isdir(session_reports.DIRECTORY) else {}
         hide = [h.lower() for h in settings.HIDE_WORKSPACES]

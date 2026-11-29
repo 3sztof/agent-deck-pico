@@ -150,7 +150,7 @@ herdr-check: ## herdr: session, agents, herdr's own integrations and the deck's
 	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
 
 claude-hook: ## Print the Claude Code hook block for ~/.claude/settings.json (cmux-tui / herdr approvals)
-	@python3 -c 'import json,os; c="python3 "+os.path.abspath("host/agent_hook.py"); h=lambda t: [{"hooks":[{"type":"command","command":c,"timeout":t}]}]; print(json.dumps({"hooks":{"PermissionRequest":[dict(matcher="*",**h(120)[0])],"UserPromptSubmit":h(5),"PreToolUse":[dict(matcher="*",**h(5)[0])],"Stop":h(5)}},indent=2))'
+	@python3 -c 'import json,os; import shlex; c="python3 "+shlex.quote(os.path.abspath("host/agent_hook.py")); h=lambda t: [{"hooks":[{"type":"command","command":c,"timeout":t}]}]; print(json.dumps({"hooks":{"PermissionRequest":[dict(matcher="*",**h(120)[0])],"UserPromptSubmit":h(5),"PreToolUse":[dict(matcher="*",**h(5)[0])],"Stop":h(5)}},indent=2))'
 	@echo "Merge this into ~/.claude/settings.json (keep your other hooks), then restart Claude." >&2
 
 run: ## Hard-reset and attach to the deck's output

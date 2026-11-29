@@ -1,10 +1,11 @@
-// Answer OpenCode permission prompts and questions from agent-deck (cmux-tui backend).
-// cmux-tui shows OpenCode's requests but can't answer them; this asks the bridge over its
+// Answer OpenCode permission prompts and questions from agent-deck (cmux-tui, herdr).
+// Those multiplexers show OpenCode's requests but can't answer them; this asks the bridge over its
 // local socket (host/approvals.py) and replies through the plugin API. Whatever answers
 // first wins: replying in OpenCode withdraws the deck's request.
+import { lstatSync } from "node:fs";
 import { createConnection } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 const TIMEOUT_S = 120;
 const MAX_OPTIONS = 6;
@@ -12,7 +13,17 @@ const MAX_OPTIONS = 6;
 export function socketPath(env = process.env) {
   if (env.AGENT_DECK_SOCKET) return env.AGENT_DECK_SOCKET;
   if (env.XDG_RUNTIME_DIR) return join(env.XDG_RUNTIME_DIR, "agent-deck", "deck.sock");
-  return join(tmpdir(), `agent-deck-${process.getuid?.() ?? 0}`, "deck.sock");
+  const state = env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  return join(state, "agent-deck", "run", "deck.sock");
+}
+
+/** The socket's directory is ours and closed to others (as host/approvals.py checks): a
+ * directory another user planted could hold a socket that answers for the deck. */
+export function privateDirOk(dir, uid = process.getuid?.()) {
+  try {
+    const st = lstatSync(dir);
+    return st.isDirectory() && (uid === undefined || st.uid === uid) && (st.mode & 0o077) === 0;
+  } catch { return false; }
 }
 
 /** Deck request for a permission prompt. */
@@ -46,16 +57,19 @@ export function formRequest(form, terminal) {
     tool: form.title ?? "question", questions, timeout: TIMEOUT_S };
 }
 
-/** Form answer from the deck's labels (one list per field), or null if any label is not one
- * of the field's options. */
-export function formAnswer(form, labels) {
+/** Form answer from the deck's picks: option indices per field (`oi`, exact even when two
+ * options share a label), else labels. null if any pick is not one of the field's options. */
+export function formAnswer(form, labels, indices) {
   const fields = (form.fields ?? []).filter(f => !f.hidden);
-  if (!Array.isArray(labels) || labels.length !== fields.length) return null;
+  const picks = Array.isArray(indices) ? indices : labels;
+  if (!Array.isArray(picks) || picks.length !== fields.length) return null;
   const answer = {};
   for (const [i, f] of fields.entries()) {
-    const picked = labels[i];
-    if (!Array.isArray(picked) || !picked.length) return null;
-    const values = picked.map(label => f.options.find(o => o.label === label)?.value);
+    const picked = picks[i];
+    if (!Array.isArray(picked) || !picked.length || new Set(picked).size !== picked.length) return null;
+    const values = picked.map(p => (picks === indices
+      ? (Number.isInteger(p) && p >= 0 && p < MAX_OPTIONS ? f.options[p] : undefined)
+      : f.options.find(o => o.label === p))?.value);
     if (values.some(v => v === undefined)) return null;
     if (f.type === "multiselect") answer[f.key] = values;
     else if (values.length === 1) answer[f.key] = values[0];
@@ -70,6 +84,7 @@ export function ask(request, path = socketPath()) {
   let sock;
   const answer = new Promise(resolve => {
     let buf = "";
+    if (!privateDirOk(dirname(path))) { resolve(null); return; }
     sock = createConnection(path);
     sock.setEncoding("utf8");
     sock.on("connect", () => sock.write(JSON.stringify(request) + "\n"));
@@ -84,8 +99,8 @@ export function ask(request, path = socketPath()) {
   });
   return {
     answer,
-    done(ok) { try { sock.end(JSON.stringify({ t: "done", ok }) + "\n"); } catch {} },
-    withdraw() { sock.destroy(); },
+    done(ok) { try { sock?.end(JSON.stringify({ t: "done", ok }) + "\n"); } catch {} },
+    withdraw() { sock?.destroy(); },
   };
 }
 
@@ -117,7 +132,7 @@ export async function onDeckEvent(ctx, event, open, terminal, askFn = ask) {
     id = form?.id;
     request = form && formRequest(form, terminal);
     reply = async a => {
-      const answer = formAnswer(form, a.labels);
+      const answer = formAnswer(form, a.labels, a.oi);
       if (!answer) return false;
       await ctx.session.form.reply({ sessionID: form.sessionID, formID: form.id, answer });
       return true;
@@ -151,9 +166,13 @@ export async function startDeck(ctx) {
   const pump = (async () => {
     try {
       for await (const event of ctx.event.subscribe({ types: DECK_TYPES, signal: controller.signal })) {
-        const sessionID = event.data?.sessionID ?? event.data?.form?.sessionID;
-        if (sessionID && !(await mine(sessionID))) continue;
-        void onDeckEvent(ctx, event, open, terminal).catch(e => console.error("agent-deck:", e));
+        try { // one bad event must not end the deck for this OpenCode
+          const sessionID = event.data?.sessionID ?? event.data?.form?.sessionID;
+          if (sessionID && !(await mine(sessionID))) continue;
+          void onDeckEvent(ctx, event, open, terminal).catch(e => console.error("agent-deck:", e));
+        } catch (error) {
+          console.error("agent-deck event:", error);
+        }
       }
     } catch (error) {
       if (!controller.signal.aborted) console.error("agent-deck deck:", error);

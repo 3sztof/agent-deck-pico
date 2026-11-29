@@ -112,3 +112,20 @@ test("terminal id: cmux-tui terminal, else herdr pane inside herdr", () => {
   assert.equal(terminalId({ HERDR_PANE_ID: "w1:p2" }), undefined);
   assert.equal(terminalId({}), undefined);
 });
+
+test("form answers by option index when labels repeat", () => {
+  const form = { id: "f", fields: [{ key: "k", type: "string", options: [
+    { label: "Same", value: "first" }, { label: "Same", value: "second" }] }] };
+  assert.deepEqual(formAnswer(form, [["Same"]], [[1]]), { k: "second" });
+  assert.equal(formAnswer(form, [["Same"]], [[7]]), null);
+  assert.equal(formAnswer(form, [["Same"]], [[0, 0]]), null);
+  assert.deepEqual(formAnswer(form, [["Same"]]), { k: "first" });
+});
+
+test("no request through a directory others can open", async () => {
+  const { mkdir, chmod } = await import("node:fs/promises");
+  const dir = await mkdtemp(join(tmpdir(), "ad-open-"));
+  await chmod(dir, 0o777);
+  assert.equal(await ask({ t: "ask" }, join(dir, "deck.sock")).answer, null);
+  await rm(dir, { recursive: true });
+});

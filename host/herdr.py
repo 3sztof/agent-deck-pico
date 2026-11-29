@@ -114,7 +114,7 @@ def event_stream(client, on_event, stop):
             snap = client.call("session.snapshot").get("snapshot") or {}
             subs = [{"type": t} for t in GLOBAL_EVENTS]
             subs += [{"type": "pane.agent_status_changed", "pane_id": p["pane_id"]}
-                     for p in snap.get("panes", [])]
+                     for p in snap.get("panes", []) if isinstance(p, dict) and p.get("pane_id")]
             s = socket.socket(socket.AF_UNIX)
             s.settimeout(5)
             s.connect(client.path)
@@ -130,13 +130,16 @@ def event_stream(client, on_event, stop):
                         msg = json.loads(line)
                     except ValueError:
                         continue
+                    if not isinstance(msg, dict) or not isinstance(msg.get("data") or {}, dict):
+                        continue
                     data = msg.get("data") or {}
                     on_event(msg.get("event") or data.get("type"), data)
                     if data.get("type") in LAYOUT_EVENTS:
                         break  # new pane set: resubscribe
             finally:
                 s.close()
-        except (OSError, ValueError, ProtocolError, KeyError, TypeError) as e:
+            stop.wait(0.5)  # herdr closed the stream or panes changed: don't spin
+        except (OSError, ValueError, ProtocolError, KeyError, TypeError, AttributeError) as e:
             log("herdr events:", e)
             stop.wait(2)
 
@@ -223,8 +226,10 @@ class HerdrBridge(cmux_tui.TuiBridge):
         now = time.time()
         snap = self.client.call("session.snapshot").get("snapshot") or {}
         pending, live = self.server.snapshot()
-        panes = {p["pane_id"]: p["terminal_id"] for p in snap.get("panes", [])
-                 if p.get("pane_id") and p.get("terminal_id")}
+        snap = {k: [x for x in snap.get(k) or [] if isinstance(x, dict) and x.get(idk)]
+                for k, idk in (("workspaces", "workspace_id"), ("tabs", "tab_id"),
+                               ("panes", "terminal_id"), ("agents", "terminal_id"))}
+        panes = {p["pane_id"]: p["terminal_id"] for p in snap["panes"] if p.get("pane_id")}
         reports = self._reports(now) if os.path.isdir(cmux_tui.session_reports.DIRECTORY) else {}
         self.reports = self._rekey(reports, panes, now)
         raw_live, live = live, self._rekey(live, panes, now)
