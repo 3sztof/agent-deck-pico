@@ -314,6 +314,18 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
   synthetic Claude events through `host/agent_hook.py` got `allow`, AskUserQuestion
   `updatedInput.answers`, ExitPlanMode `setMode default`; "always" was refused with
   `mode`. Not yet tested with a real Claude or OpenCode process, or with the board.
+- "open" does nothing visible (2026-11-29, reported on the user's Omarchy, then measured on
+  `cmux server start --session deck-dev --ephemeral` with a real `cmux attach` client in a
+  120x30 pty, screen rendered with pyte). `workspace.focus`, `tab.focus` and `pane.focus` all
+  answered ok and flipped `workspaces[].focused` in the snapshot. The attached TUI client
+  kept its sidebar selection and screen, and its `attached_terminal_ids` stayed on the old
+  workspace. A new `workspace create` also only moved the session focus. The client-side
+  operations (`client.*`: metadata, sizing, cell pixels, detach) have no view or focus
+  setter, and `frontend_projection.put` needs the frontend's own id, window and generation.
+  So the session focus is what the API's `current` selector uses, while each TUI client
+  keeps its own view. The bridge's `focus` still returns ok, so the deck shows "OPENED".
+  Same check on herdr 0.9.5 (`herdr --session deck-dev` attached the same way):
+  `workspace focus` switched the attached client's view.
 - `notification.ack` with our client id added it to `read_by`, but `unread` stayed true.
   The bridge doesn't ack; a tab stays "your turn" until you read it in cmux-tui.
 - Tray on Hyprland/Omarchy (2026-11-29): pystray's default was the X11 backend. With

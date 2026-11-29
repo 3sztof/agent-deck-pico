@@ -26,7 +26,8 @@ workspace.
   (320x240 screen, four buttons, RGB LED), and a USB cable. No Wi-Fi is used.
 - A Mac with [cmux](https://cmux.com) and your agents running in cmux terminals, or Linux
   with [herdr](https://herdr.dev) (Omarchy's agent multiplexer) or cmux-tui. Linux setup:
-  [docs/setup.md](docs/setup.md#linux-with-herdr-or-cmux-tui).
+  [docs/setup.md](docs/setup.md#linux-with-herdr-or-cmux-tui); what each one supports:
+  [docs/setup.md](docs/setup.md#what-works-in-each-mode).
 - [uv](https://docs.astral.sh/uv/) for the host tools; Node.js only to run the optional
   OpenCode reporter's tests.
 

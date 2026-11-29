@@ -111,6 +111,23 @@ your user.
 | Codex, Pi, omp, others the multiplexer knows | status only (working, needs you, your turn) |
 
 Without the agent-deck hook or plugin, an agent still shows its status, and "needs you"
-when it waits for approval. You then answer in the terminal; the deck's "open" button jumps
-there. On herdr each agent pane is its own deck screen; "your turn" clears once you look at
-the pane in herdr.
+when it waits for approval. You then answer in the terminal; on herdr the deck's "open"
+button jumps there. On herdr each agent pane is its own deck screen; "your turn" clears once
+you look at the pane in herdr.
+
+## What works in each mode
+
+| | cmux app (macOS) | herdr (Linux, macOS) | cmux-tui (Linux) |
+|---|---|---|---|
+| Status, "needs you", "your turn" | yes | yes | yes |
+| Approve / deny, questions | most agents, through cmux's hooks | Claude Code and OpenCode, through the agent-deck hook and plugin | same as herdr |
+| Plans (Claude Code) | yes | yes | yes |
+| Your prompt, the running tool, the last reply | Claude Code, OpenCode (with `opencode/`), Pi, Codex | Claude Code, OpenCode | Claude Code, OpenCode |
+| Model name | yes | yes | yes |
+| "open" button | selects the tab and raises the cmux window | switches the herdr window to the pane | **no visible effect**: cmux-tui moves its session focus, but an attached cmux-tui window keeps showing what it showed |
+| "your turn" clears when | you look at the tab in cmux | you look at the pane in herdr | you read the tab's notification in cmux-tui |
+| Setup | socket password (setup guide) | none | none |
+
+The cmux-tui "open" gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves
+an attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). The deck still
+shows "OPENED". Switch to the tab in cmux-tui yourself.

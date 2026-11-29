@@ -47,6 +47,9 @@ herdr 0.9.5 (protocol 22) on Omarchy, 2026-11-29, against an isolated test sessi
 - Event names differ by kind: status events come as `pane.agent_status_changed`, layout and
   focus events as `pane_created`, `tab_focused` (`data.type` has the underscore form).
 - `tab.focus`, `pane.focus`, `workspace.focus` all switched the focused workspace too.
+- `workspace focus` also moves an attached client's view (2026-11-29, `herdr --session
+  deck-dev` in a 120x30 pty rendered with pyte: the pane prompt changed to the focused
+  workspace's cwd). cmux-tui 0.1.0 does not do this ([cmux.md](cmux.md)).
 
 ## End to end (2026-11-29, no board)
 
