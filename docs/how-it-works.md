@@ -18,6 +18,28 @@ cmux waits at most 120 s for an answer. After that the agent asks in its own ter
 
 What the deck can send is fixed in the bridge on purpose: permission **once** or **deny**, plan **manual** (approve, edits still ask) or **deny**, and question answers from the listed options only. It never sends "always", "all tools", "bypass" or auto-accept modes. The bridge also checks that the request is still pending and the answer is one of the options.
 
+## On Linux: herdr and cmux-tui
+
+herdr and cmux-tui know each agent's state (working, blocked, idle or done) but can't answer
+a request. So the agents ask the bridge themselves, over a socket only your user can open:
+
+```mermaid
+flowchart LR
+  A[Claude Code hook / OpenCode plugin] -->|ask: deck.sock| B[bridge.py]
+  M[herdr / cmux-tui] -->|socket: snapshot, events| B
+  B -->|JSON lines over USB serial| D[agent-deck]
+  D -->|button: allow / deny / answer| B
+  B -->|answer| A
+  D -->|button: open| B
+  B -->|pane.focus / tab.focus| M
+```
+
+The same limits apply: once, deny, plan manual, listed options. Both ends check that the
+other runs as your user. With no board connected, or after the timeout (110 s Claude,
+120 s OpenCode), or when you answer in the terminal first, the agent asks in its terminal as
+usual. Details: `host/herdr.py`, `host/cmux_tui.py`, `host/approvals.py`,
+[`docs/kb/herdr.md`](kb/herdr.md).
+
 ## Where things come from
 
 | On the deck | Source |

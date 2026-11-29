@@ -133,5 +133,8 @@ class Guide:
 
 
 def main():
+    from agent_deck_tray import mode
+
+    mode.apply()
     Guide().run()
     return 0

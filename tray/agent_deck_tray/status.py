@@ -75,7 +75,7 @@ def summary(state):
         err = str(state.get("cmux"))
         if "password" in err.lower():
             return "cmux refused the socket password: open Setup guide"
-        return "cmux not reachable: " + err[:60]
+        return "{} not reachable: {}".format(state.get("backend") or "cmux", err[:60])
     if lv == "noboard":
         return "No board connected"
     counts = {}

@@ -1,7 +1,7 @@
 # agent-deck
 
 A small USB screen on your desk for the coding agents running in [cmux](https://cmux.com) on
-your Mac. It shows what every agent is doing, lights up when one needs you or has finished, and
+your Mac, or in [herdr](https://herdr.dev) or cmux-tui on Linux. It shows what every agent is doing, lights up when one needs you or has finished, and
 lets you allow, deny or answer an agent's request with its four buttons, without switching
 windows.
 
@@ -24,12 +24,14 @@ workspace.
 - A [Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) with a
   [Pimoroni Pico Display Pack 2.0](https://shop.pimoroni.com/products/pico-display-pack-2-0)
   (320x240 screen, four buttons, RGB LED), and a USB cable. No Wi-Fi is used.
-- A Mac with [cmux](https://cmux.com) and your agents running in cmux terminals.
+- A Mac with [cmux](https://cmux.com) and your agents running in cmux terminals, or Linux
+  with [herdr](https://herdr.dev) (Omarchy's agent multiplexer) or cmux-tui. Linux setup:
+  [docs/setup.md](docs/setup.md#linux-with-herdr-or-cmux-tui).
 - [uv](https://docs.astral.sh/uv/) for the host tools; Node.js only to run the optional
   OpenCode reporter's tests.
 
 Quick start: `make setup`, flash the firmware, `make deploy`, `make cmux-setup`, then
-`make tray-install` for the menu bar app. Step by step: [docs/setup.md](docs/setup.md).
+`make tray-install` for the menu bar app (a tray icon on Linux). Step by step: [docs/setup.md](docs/setup.md).
 
 ## At a glance
 
@@ -47,7 +49,7 @@ Quick start: `make setup`, flash the firmware, `make deploy`, `make cmux-setup`,
 | Red | a run failed |
 | Green, breathing | an agent finished and waits for your next prompt |
 | Dim blue | agents are working, nothing needs you |
-| Red, slow blink | the bridge on the Mac is gone |
+| Red, slow blink | the bridge on the computer is gone |
 
 The deck only ever sends **allow once**, **deny**, **approve a plan with manual edits** and
 **one of the listed answers**: never "always", "all tools" or bypass modes.

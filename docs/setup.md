@@ -98,6 +98,9 @@ your user.
    the system's `libayatana-appindicator` (Omarchy has it) and shows in the panel's tray. It
    starts at login through `~/.config/autostart/` and appears in the app launcher. The setup
    guide window also needs Tk (`sudo pacman -S tk`).
+   Pick the multiplexer in the tray's **Mode** menu: Automatic, herdr or cmux-tui (the app
+   restarts). From a terminal: `agent-deck mode herdr`, `agent-deck mode auto`. Automatic
+   prefers herdr; set the mode by hand if you run your agents in cmux-tui.
 6. `make herdr-check [HERDR_SESSION=name]` or `make tui-check [TUI_SESSION=name]` shows the
    session, its agents and whether the agent-deck hook and plugin are set up.
 

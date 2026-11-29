@@ -1,7 +1,8 @@
 # Agent Deck menu bar app
 
-A macOS menu bar app that runs the bridge between cmux and the board for you, so you don't
-need a terminal with `make deck` open. It also shows your agents in the menu, opens their tabs
+A macOS menu bar app, or a tray icon on Linux, that runs the bridge between your multiplexer
+(the cmux app; herdr or cmux-tui on Linux) and the board for you, so you don't need a terminal
+with `make deck` open. It also shows your agents in the menu, opens their tabs
 in cmux, and puts the deck's code on the board.
 
 ## Install
@@ -19,6 +20,14 @@ bridge (`host/`), the deck's code (`device/`) and `lib/`, so it doesn't need the
 run.
 
 Don't run `make deck` at the same time: only one program can use the board's port.
+
+## On Linux
+
+`make tray-install` adds a launcher entry (`~/.local/share/applications`) and an autostart
+entry (`~/.config/autostart`). The icon uses the panel's StatusNotifierItem tray (Omarchy,
+Waybar, KDE) and needs the system's `libayatana-appindicator`. There is no socket password:
+herdr's and cmux-tui's sockets are private to your user. You need access to the board's serial
+port (Arch: group `uucp`, see [docs/setup.md](../docs/setup.md#linux-with-herdr-or-cmux-tui)).
 
 ## First run: cmux socket access
 
@@ -52,6 +61,7 @@ password** in the guide.
 | One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab in cmux |
 | Only when needed | **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
 | **Board** | connection, the code version on the board, Update / Reinstall agent-deck on the board |
+| **Mode** | which multiplexer: Automatic (shows what it picked), herdr, cmux-tui; cmux app on macOS. Choosing one restarts the app |
 | **Settings** | Setup guide, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
 
@@ -80,7 +90,8 @@ finds nothing. No release is published yet, so the menu shows no app update for 
 ## Commands
 
 ```sh
-agent-deck status      # running?, board, board version, cmux state, log path
+agent-deck status      # running?, board, board version, cmux state, mode, log path
+agent-deck mode        # the multiplexer in use; `agent-deck mode herdr|cmux-tui|cmux-app|auto` sets it
 agent-deck start       # start in the background (does nothing if it runs)
 agent-deck stop
 agent-deck guide       # the setup guide
@@ -88,8 +99,8 @@ agent-deck install     # ~/Applications bundle + start at login, then start
 agent-deck uninstall   # remove those (the Keychain password stays: see above)
 ```
 
-Log: `~/Library/Application Support/agent-deck/agent-deck.log` (also **Open log** in the
-menu). To remove the app completely: `agent-deck uninstall`, then `uv tool uninstall
+Log: `~/Library/Application Support/agent-deck/agent-deck.log` on macOS,
+`~/.local/state/agent-deck/agent-deck.log` on Linux (also **Open log** in the menu). To remove the app completely: `agent-deck uninstall`, then `uv tool uninstall
 agent-deck-tray`.
 
 ## Development

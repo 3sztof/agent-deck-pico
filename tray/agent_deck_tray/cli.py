@@ -3,6 +3,7 @@
     agent-deck start        start the menu bar app in the background (or do nothing if it runs)
     agent-deck stop         quit the running menu bar app
     agent-deck status       is it running; board and cmux state as the app last saw it
+    agent-deck mode [MODE]  show or set the multiplexer: auto, herdr, cmux-tui, cmux-app
     agent-deck guide        open the setup guide
     agent-deck install      add Agent Deck to ~/Applications and start it at login
     agent-deck uninstall    remove those again (keeps the Keychain password; see the guide)
@@ -61,8 +62,29 @@ def cmd_status(args):
         print("board: {} {}".format(st.get("board"), st.get("port") or ""))
         print("board version: {}".format(hello.get("v") or "unknown"))
         print("cmux: {}".format(st.get("cmux")))
+    from agent_deck_tray import mode
+
+    print("mode: {}".format(mode.describe()))
     print("start at login: {}".format("yes" if autostart.login_enabled() else "no"))
     print("log: {}".format(paths.log_file()))
+    return 0
+
+
+def cmd_mode(args):
+    from agent_deck_tray import mode
+
+    if not args.mode:
+        print(mode.describe())
+        return 0
+    try:
+        mode.save(args.mode)
+    except ValueError as e:
+        print(e)
+        return 2
+    print("mode: {}".format(mode.describe()))
+    if instance.running_pid():
+        cmd_stop(args)
+        return cmd_start(args)
     return 0
 
 
@@ -109,6 +131,9 @@ def main(argv=None):
                      ("guide", cmd_guide), ("install", cmd_install),
                      ("uninstall", cmd_uninstall), ("tray", cmd_tray)):
         sub.add_parser(name).set_defaults(fn=fn)
+    m = sub.add_parser("mode", help="show or set the multiplexer")
+    m.add_argument("mode", nargs="?", help="auto | herdr | cmux-tui | cmux-app")
+    m.set_defaults(fn=cmd_mode)
     args = ap.parse_args(argv)
     if not getattr(args, "fn", None):
         ap.print_help()

@@ -58,3 +58,10 @@ herdr 0.9.5 (protocol 22) on Omarchy, 2026-11-29, against an isolated test sessi
   `w1:p3`. Not yet tested with a real Claude or OpenCode process, or with the board.
 - On this machine the agent's own shell ran inside cmux-tui (`$CMUX_TUI_SOCKET` set), so
   auto-detection picked cmux-tui: the multiplexer the bridge runs in wins.
+
+## Tray mode (2026-11-29)
+
+- With both the herdr default socket and cmux-tui's runtime directory present, a tray started
+  from a cmux-tui terminal inherited `$CMUX_TUI_SOCKET` and chose cmux-tui ("automatic").
+  The tray's **Mode** menu (`<state dir>/mode.json`) sets the backend explicitly. Choosing
+  herdr over the dbusmenu `Event` restarted the app in about 1 s with `mode: herdr`.

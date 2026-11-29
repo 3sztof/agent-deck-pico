@@ -40,11 +40,13 @@ Two files, both committed (no secrets). Every option is optional; the defaults a
 | `FAST_SPI` | `True` | Display link at 75 MHz (19.5 ms per frame) instead of 24 MHz |
 | `PET_SKIN` | `"robot"` | Pet on the shared boot splash shown before the deck starts |
 
-## Mac: `host/settings.py` (read when `make deck` starts)
+## Computer: `host/settings.py` (read when `make deck` starts)
 
 | Option | Default | What it does |
 |---|---|---|
-| `SOCKET` | `None` | cmux socket path. `None` = `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock` |
+| `BACKEND` | `None` | `"cmux-app"`, `"cmux-tui"` or `"herdr"`. `None` = the multiplexer the bridge runs in, else on Linux herdr (if `~/.config/herdr/herdr.sock` exists), then cmux-tui, else the cmux app. The tray app has its own choice: **Mode** in its menu, or `agent-deck mode` |
+| `SESSION` | `None` | cmux-tui or herdr session. `None` = the one the bridge runs in, else `$CMUX_TUI_SESSION` / `$HERDR_SESSION`, else cmux-tui's `main` / herdr's default |
+| `SOCKET` | `None` | Multiplexer socket path. `None` = cmux app: `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock`; cmux-tui and herdr: the socket of `SESSION` |
 | `PORT` | `None` | Serial port. `None` = first USB device with vendor id 2e8a. `make deck PORT=...` / `--port` override it |
 | `CONTEXT` | `True` | Send prompts, replies and the current tool to the deck. `False` = titles, status and decisions only (`--no-context`) |
 | `SHOW_MODEL` | `True` | Show the model (`opus-5.5`, `auto`) next to the agent. cmux doesn't report it, so the bridge reads it from the agent's own session log (omp, pi, Claude Code; `host/models.py`). If an agent changes its log format, the model just isn't shown |
@@ -56,3 +58,8 @@ Two files, both committed (no secrets). Every option is optional; the defaults a
 | `VERBOSE` | `False` | Log every snapshot and the deck's own output (`-v`) |
 
 `uv run python host/bridge.py --dump --pretty` prints the snapshots with no board attached, which shows exactly what the deck would get.
+
+On Linux, agents ask the bridge for approvals over its own socket,
+`$XDG_RUNTIME_DIR/agent-deck/deck.sock` (else `~/.local/state/agent-deck/run/deck.sock`).
+`AGENT_DECK_SOCKET` overrides the path for the bridge, the Claude hook and the OpenCode plugin
+alike. Its directory must be yours and closed to others (0700); otherwise nothing connects.

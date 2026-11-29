@@ -26,6 +26,7 @@ from agent_deck_tray import (
     board,
     icons,
     keychain,
+    mode,
     paths,
     setup_checks,
     status,
@@ -62,13 +63,15 @@ class TrayApp:
         import pystray
 
         self.pystray = pystray
+        self.backend = mode.apply()
+        log.info("mode: %s", mode.describe())
         # Same process reads and writes the Keychain item: no "allow access" prompts later.
         if sys.platform == "darwin":
             bridge.keychain_password = keychain.get
         self.bridge = bridge.create(context=settings.CONTEXT)
         self.service = bridge.Service(self.bridge, on_state=self._on_state)
         self.version = board.version()
-        self.state = self.service.state()
+        self.state = dict(self.service.state(), backend=self.backend)
         self.dark = dark_mode()
         self.key = None
         self.busy = ""  # a board install in progress: its current step
@@ -135,7 +138,7 @@ class TrayApp:
 
     # -- state --
     def _on_state(self, state):
-        self.state = state
+        self.state = state = dict(state, backend=self.backend)
         try:
             paths.write_status(state)
         except OSError:
@@ -186,6 +189,7 @@ class TrayApp:
             Item("{} agent-deck on the board".format(verb), self.install_board,
                  enabled=not self.busy and st.get("board") == "connected"),
         ))
+        yield Item("Mode: " + mode.describe(), Menu(*self._mode_items()))
         yield Item("Settings", Menu(
             Item("Setup guide...", lambda *_: self.open_guide()),
             Item("Start at login", self.toggle_login,
@@ -195,6 +199,49 @@ class TrayApp:
             Item("Agent Deck {}".format(__version__), None, enabled=False),
         ))
         yield Item("Quit Agent Deck", self.quit)
+
+    def _mode_items(self):
+        Item = self.pystray.MenuItem
+        for m in mode.MODES:
+            if not mode.available(m):
+                continue
+            label = mode.LABELS[m]
+            if m == mode.AUTO:
+                label = "Automatic (now {})".format(self._auto_backend())
+            yield Item(label, self._mode_setter(m), radio=True,
+                       checked=lambda _, m=m: mode.saved() == m)
+
+    @staticmethod
+    def _auto_backend():
+        saved = settings.BACKEND
+        settings.BACKEND = None
+        try:
+            return bridge.backend()
+        finally:
+            settings.BACKEND = saved
+
+    def _mode_setter(self, m):
+        def choose(*_):
+            if m == mode.saved():
+                return
+            mode.save(m)
+            log.info("mode changed to %s: restarting", m)
+            self.restart()
+        return choose
+
+    def restart(self):
+        """Start a new copy once this one has let go of the lock and the port."""
+        cmd = autostart.tray_command()
+        subprocess.Popen([sys.executable, "-c",
+                          "import subprocess,sys,time\n"
+                          "from agent_deck_tray import instance\n"
+                          "for _ in range(100):\n"
+                          "    if not instance.running_pid(): break\n"
+                          "    time.sleep(0.1)\n"
+                          "subprocess.Popen(sys.argv[1:], start_new_session=True)\n"] + cmd,
+                         start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.quit()
 
     # -- app updates (GitHub releases) --
     def _check_updates(self, force=False):
