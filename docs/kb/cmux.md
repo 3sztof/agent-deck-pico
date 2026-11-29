@@ -323,7 +323,9 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
   operations (`client.*`: metadata, sizing, cell pixels, detach) have no view or focus
   setter, and `frontend_projection.put` needs the frontend's own id, window and generation.
   So the session focus is what the API's `current` selector uses, while each TUI client
-  keeps its own view. The bridge's `focus` still returns ok, so the deck shows "OPENED".
+  keeps its own view. Since then the cmux-tui backend sends `"go": 0` in its snapshots: the
+  deck hides "open" (screenshot of the Idle screen with and without it, 2026-11-29) and the
+  bridge refuses focus without calling cmux-tui.
   Same check on herdr 0.9.5 (`herdr --session deck-dev` attached the same way):
   `workspace focus` switched the attached client's view.
 - `notification.ack` with our client id added it to `read_by`, but `unread` stayed true.

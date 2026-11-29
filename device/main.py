@@ -11,7 +11,8 @@ shows an overview plus one screen per agent tab. Default portrait buttons (NAV_B
       Y     HOLD to allow once / approve plan (HOLD_MS, a bar fills); tap to pick an answer
       X     deny / deny plan / move to the next answer
     without one:
-      X     open the tab in cmux (the bridge focuses and flashes it)
+      X     open the tab in cmux (the bridge focuses and flashes it); hidden when the
+            host says it can't ("go": 0, cmux-tui)
       Y     scroll the agent's last reply, back to the top after the end
 
 The deck can only answer request ids the host listed; the host only forwards safe modes
@@ -127,6 +128,7 @@ last_host = None
 ever_host = False
 host_note = ""
 overflow_note = ""
+can_open = True  # the host can bring a tab to the front (snapshot "go", default yes)
 boot_until = None
 last_input = 0  # last button press (DONE jumps wait for JUMP_IDLE_MS after it)
 last_wake = 0  # last press or event worth a bright screen (dimming counts from here)
@@ -156,9 +158,10 @@ def apply(snap):
     """Install a host snapshot: one screen per agent tab (w["id"] = tab, w["wid"] = its
     workspace). Keeps the current screen, jumps to new decisions and to tabs that just
     finished, and tracks which finished tabs you haven't looked at yet (done_new)."""
-    global workspaces, screens, cur, dirty, ever_host, overflow_note, asking
+    global workspaces, screens, cur, dirty, ever_host, overflow_note, asking, can_open
     now = time.ticks_ms()
     ever_host = True
+    can_open = snap.get("go", 1) != 0
     omitted = sum(w.get("om", 0) for w in snap.get("w", ()))
     overflow_note = "more in cmux" if snap.get("more") else (
         "{} requests in cmux".format(omitted) if omitted else "")
@@ -385,7 +388,7 @@ def scroll_reply():
 
 
 def openable(w):
-    return w is not None and w["id"] != "?" and host_ok()
+    return can_open and w is not None and w["id"] != "?" and host_ok()
 
 
 def open_tab():

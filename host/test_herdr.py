@@ -128,7 +128,7 @@ def test_new_completion_after_a_run():
 
 def test_focus_by_terminal_follows_moves():
     b = hb(session([agent("w1:p3", T2, "working", "opencode")]))
-    b.snapshot()
+    assert "go" not in b.snapshot(), "herdr can open: the deck keeps the button"
     assert b.focus({"id": T2}) == (True, "")
     assert b.focus({"id": "w3"}) == (True, "")
     assert b.focus({"id": "w1:p9"}) == (False, "not on deck")

@@ -124,10 +124,11 @@ you look at the pane in herdr.
 | Plans (Claude Code) | yes | yes | yes |
 | Your prompt, the running tool, the last reply | Claude Code, OpenCode (with `opencode/`), Pi, Codex | Claude Code, OpenCode | Claude Code, OpenCode |
 | Model name | yes | yes | yes |
-| "open" button | selects the tab and raises the cmux window | switches the herdr window to the pane | **no visible effect**: cmux-tui moves its session focus, but an attached cmux-tui window keeps showing what it showed |
+| "open" button (X) | selects the tab and raises the cmux window | switches the herdr window to the pane | hidden: cmux-tui can't switch an attached window |
 | "your turn" clears when | you look at the tab in cmux | you look at the pane in herdr | you read the tab's notification in cmux-tui |
 | Setup | socket password (setup guide) | none | none |
 
-The cmux-tui "open" gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves
-an attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). The deck still
-shows "OPENED". Switch to the tab in cmux-tui yourself.
+The cmux-tui gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves an
+attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). So on cmux-tui the
+deck shows no "open" button and the tray's agent rows are greyed out; switch tabs in cmux-tui
+yourself.

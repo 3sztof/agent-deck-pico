@@ -70,6 +70,7 @@ class TrayApp:
             bridge.keychain_password = keychain.get
         self.bridge = bridge.create(context=settings.CONTEXT)
         self.service = bridge.Service(self.bridge, on_state=self._on_state)
+        self.can_open = getattr(self.bridge, "CAN_FOCUS", True)
         self.version = board.version()
         self.state = dict(self.service.state(), backend=self.backend)
         self.dark = dark_mode()
@@ -168,7 +169,8 @@ class TrayApp:
         st = self.state
         yield Item(status.summary(st), None, enabled=False)
         for row in status.rows(st)[:12]:
-            yield Item("   " + row.label, self._opener(row.id))
+            yield Item("   " + row.label, self._opener(row.id) if self.can_open else None,
+                       enabled=self.can_open)
         # Only what needs doing gets a top-level line.
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(
             st, self.version)

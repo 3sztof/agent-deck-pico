@@ -148,6 +148,8 @@ class HerdrBridge(cmux_tui.TuiBridge):
     """Same interface as bridge.Bridge; decisions, replies and activity as on cmux-tui
     (TuiBridge), keyed by herdr terminal id."""
 
+    CAN_FOCUS = True  # pane.focus switches the attached herdr window (docs/kb/herdr.md)
+
     def __init__(self, client=None, context=True, server=None):
         super().__init__(client=client or Client(), context=context, server=server)
         self.resolved = {}  # pane id a hook sent -> terminal id (herdr keeps old ids valid)

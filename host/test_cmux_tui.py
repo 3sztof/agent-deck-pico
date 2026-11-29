@@ -126,14 +126,14 @@ def test_run_time_from_the_journal():
     assert 41 <= screens(b)[TAB_A]["rs"] <= 44
 
 
-def test_focus_only_shown_targets():
+def test_no_open_on_cmux_tui():
+    """cmux-tui's focus doesn't move an attached window (docs/kb/cmux.md): the deck hides
+    "open" and nothing is sent to cmux-tui."""
     b = tui(session([agent(TERM_A, "working")]))
-    b.snapshot()
-    assert b.focus({"id": TAB_A}) == (True, "")
-    assert b.focus({"id": WS_B}) == (True, "")
-    assert b.focus({"id": "tab_" + "f" * 32}) == (False, "not on deck")
-    ops = [(op, p) for op, p, mut in b.client.calls if mut]
-    assert ops == [("tab.focus", {"tab": TAB_A}), ("workspace.focus", {"workspace": WS_B})]
+    assert b.snapshot()["go"] == 0
+    ok, why = b.focus({"id": TAB_A})
+    assert not ok and "cmux-tui" in why
+    assert not [op for op, p, mut in b.client.calls if mut]
 
 
 def test_opencode_report_binds_by_terminal(tmp_path, monkeypatch):

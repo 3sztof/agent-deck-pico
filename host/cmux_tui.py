@@ -9,7 +9,9 @@ socket is 0600 in a 0700 directory. What the bridge uses:
   (working | blocked | idle | done = ended | unknown) the tab's state.
 - `session.journal.subscribe` (follow): agent turns and notifications, to wake the bridge
   and to time runs (agent.turn.started / agent.turn.completed).
-- `tab.focus` / `workspace.focus` for the deck's "open" button.
+- No "open": `tab.focus` / `workspace.focus` move only the session's focus, not what an
+  attached cmux-tui window shows (docs/kb/cmux.md). Snapshots say `"go": 0`, so the deck
+  hides its "open" button, and focus() refuses.
 
 cmux-tui records approval requests but never answers them, and it redacts prompts, tool
 input and replies in its journal. Decisions and context therefore come from the agents
@@ -236,6 +238,8 @@ class TuiBridge:
     """Same interface as bridge.Bridge: snapshot(), focus(msg), reply(msg), wake,
     plus start(stop) for the journal thread and the approval socket."""
 
+    CAN_FOCUS = False  # cmux-tui 0.1.0: focus doesn't reach an attached window
+
     def __init__(self, client=None, context=True, server=None):
         self.client = client or Client()
         self.context = context
@@ -380,7 +384,10 @@ class TuiBridge:
             first[sc["wid"]] = (min(f[0], r), f[1]) if f else (r, i)
         out.sort(key=lambda sc: (first[sc["wid"]], sc["ti"]))
         targets = {sc["id"]: sc.pop("_go") for sc in out if "_go" in sc}
-        result = snapshots.fit({"t": "s", "w": out[:settings.MAX_SCREENS]})
+        snap = {"t": "s", "w": out[:settings.MAX_SCREENS]}
+        if not self.CAN_FOCUS:
+            snap["go"] = 0  # the deck hides "open"
+        result = snapshots.fit(snap)
         shown = {d["r"] for w in result["w"] for d in w["d"]}
         self.pending = {rid: v for rid, v in self.pending.items() if rid in shown}
         self.shown = {sc["id"]: targets[sc["id"]] for sc in result["w"] if sc["id"] in targets}
@@ -456,19 +463,7 @@ class TuiBridge:
 
     # -- open a tab --
     def focus(self, msg):
-        sid = msg.get("id")
-        target = self.shown.get(sid) if isinstance(sid, str) else None
-        if not target:
-            return False, "not on deck"
-        kind, rid = target
-        try:
-            if kind == "tab":
-                self.client.call("tab.focus", {"tab": rid}, mutation=True)
-            else:
-                self.client.call("workspace.focus", {"workspace": rid}, mutation=True)
-        except (OSError, RuntimeError, ValueError) as e:
-            return False, str(e)[:60]
-        return True, ""
+        return False, "cmux-tui can't switch your window"
 
     # -- replies --
     def reply(self, msg):

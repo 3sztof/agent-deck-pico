@@ -5,7 +5,8 @@ are that port. One JSON object per line in each direction. json.dumps escapes ev
 character, so a Ctrl-C byte (0x03) can never appear in a message and interrupt the app; that
 is why kbd_intr stays enabled and `make deploy` / mpremote can still break in as usual.
 
-host -> deck   {"t": "s", ...}    full state snapshot (sessions + pending decisions)
+host -> deck   {"t": "s", ...}    full state snapshot (sessions + pending decisions);
+                                  "go": 0 = the host can't open tabs (no "open" button)
                {"t": "ack", "rid", "ok", "m"}   result of a reply
 deck -> host   {"t": "hi", "app", "v"}  sent at start and while no snapshot arrives;
                                   v = deck_version.VERSION (hash of the deployed files)
