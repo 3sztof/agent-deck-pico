@@ -46,10 +46,37 @@ secret key never enters the container; the setup script imports your public key 
 | `host/tabs.py` | Per-tab state from cmux events, hook sessions and reporter files |
 | `host/deviceset.py` | The board's file set and code version (shared by `make deploy` and the menu bar app) |
 | `tray/` | Menu bar app (its own uv package) |
+| `tools/release.py` | The app's version in its three files; `make release` and the release workflow use it |
+| `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`) |
 | `opencode/` | Optional OpenCode execution reporter |
 | `tools/dev.py`, `tools/device/`, `tools/deck-device/` | Device tooling: quiet boot, screenshots, device scripts |
 | [`docs/kb/`](kb/README.md) | Measured findings (cmux, display, memory, workflow); read before changing an area |
 | `docs/vendor/` | Pimoroni and MicroPython reference docs (API source of truth) |
+
+## CI and releases
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
+
+| Job | Runs |
+|---|---|
+| check + test (Linux, Python 3.12 and 3.14) | `make check`, `make test` (host, tools, OpenCode plugin, tray), the version files agree |
+| tray tests (macOS) | `make test-tray` on macOS, where the app uses AppKit and the Keychain |
+| secret + PII scan | gitleaks over the whole history, then every pre-commit hook over every file (the PII check runs without your local `.pii-denylist`) |
+| build the app package | `uv build` in `tray/`, checks that the wheel carries the bridge and the board's code; uploads both files as the `agent-deck-tray` artifact |
+
+A release is a tag `v<version>`. The app's version lives in `tray/pyproject.toml`,
+`tray/agent_deck_tray/__init__.py` and `tray/uv.lock`; `tools/release.py` keeps them equal.
+
+```sh
+make release VERSION=0.2.0        # bump all three, commit, signed tag v0.2.0 (on main, clean tree)
+git push origin main v0.2.0       # publishes it
+```
+
+The tag starts `.github/workflows/release.yml`: it checks the tag against the version, runs
+all of CI, then creates the GitHub release "Agent Deck 0.2.0" with the wheel, the sdist and
+`SHA256SUMS`, marked latest. Installed apps find it within a day (or at once with **Check for
+updates**) and install the tag with `uv tool install`. A tag that doesn't match the version
+fails before anything is published; delete it (`git push origin :v0.2.0`), fix, tag again.
 
 ## Fonts
 

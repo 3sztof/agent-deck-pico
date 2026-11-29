@@ -19,7 +19,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check tui-check herdr-check claude-hook run repl reset ls df fonts tray-install hooks scan demo
+	test cmux-setup cmux-check tui-check herdr-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -32,6 +32,16 @@ hooks: ## Install the pre-commit secret / PII scans for this clone
 
 scan: ## Run the secret / PII scans over every file (what the commit hook runs on staged ones)
 	uv run --group dev pre-commit run --all-files
+
+release: ## Bump the app to VERSION, commit and sign tag vVERSION (push it to publish: docs/development.md)
+	@test -n "$(VERSION)" || { echo "usage: make release VERSION=x.y.z"; exit 1; }
+	@git diff --quiet HEAD || { echo "commit or stash your changes first"; exit 1; }
+	@test "$$(git branch --show-current)" = main || { echo "release from main"; exit 1; }
+	uv run python tools/release.py bump $(VERSION)
+	git add tray/pyproject.toml tray/agent_deck_tray/__init__.py tray/uv.lock
+	git commit -m "release: Agent Deck $(VERSION)"
+	git tag -s v$(VERSION) -m "Agent Deck $(VERSION)"
+	@echo "Tagged v$(VERSION). Publish: git push origin main v$(VERSION)"
 
 firmware: firmware/$(FW_FILE) ## Download Pimoroni MicroPython for Pico 2 W
 

@@ -99,3 +99,17 @@ When to use what:
 - When asking the user to confirm something on screen, never pre-select "looks good": the
   default gets submitted when they don't answer, and we once took that as confirmation of a
   screen that had actually crashed. Prefer `make shot` and look yourself.
+
+## Packaging and CI (2026-11-29)
+
+- `uv build` in `tray/` builds the sdist first and the wheel from it. With the bundle hook
+  reading `../host`, `../device`, `../lib`, that wheel had 20 files instead of 46: no bridge,
+  no board code (`uv build --wheel` from the checkout was fine). `tray/hatch_build.py` now
+  puts them into the sdist as `host/`, `device/`, `lib/`; both wheels then had the same 42
+  files with equal CRCs. `uv pip install "git+file://...#subdirectory=tray"` (how the
+  update installs) also got `agent_deck_tray/host/bridge.py`.
+- detect-secrets flags a sha256 checksum in a workflow as "Hex High Entropy String"; the
+  line carries `# pragma: allowlist secret`.
+- The CI steps passed locally on Python 3.12 in a clean worktree: `make check`, `make test`
+  (131 host + tools, 18 node, 36 tray), every pre-commit hook, gitleaks, `uv build`.
+  actionlint 1.7.12 (`mise exec actionlint@1.7.12 -- actionlint`) found nothing.

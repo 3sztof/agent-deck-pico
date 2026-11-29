@@ -1,4 +1,4 @@
-# agent-deck
+# Agent Deck
 
 A small USB screen on your desk for the coding agents running in [cmux](https://cmux.com) on
 your Mac, or in [herdr](https://herdr.dev) or cmux-tui on Linux. It shows what every agent is doing, lights up when one needs you or has finished, and

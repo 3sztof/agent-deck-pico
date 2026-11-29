@@ -36,5 +36,8 @@ packages = ["agent_deck_tray"]
 # hatch_build.py, so the app always ships the same files as `make deck` / `make deploy`.
 [tool.hatch.build.targets.wheel.hooks.custom]
 
+# The sdist carries the same files as host/, device/ and lib/, so it builds the same wheel.
+[tool.hatch.build.targets.sdist.hooks.custom]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

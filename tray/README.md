@@ -85,7 +85,13 @@ first time a minute after start; **Settings > Check for updates** asks right awa
 GitHub API is contacted, and nothing installs until you choose **Update Agent Deck to
 x.y.z**: that opens Terminal, runs `uv tool install --force` for that release tag and
 restarts the app. While the repo is private the check uses your `gh` login; without one it
-finds nothing. No release is published yet, so the menu shows no app update for now.
+finds nothing.
+
+Releases come from the release workflow (`.github/workflows/release.yml`): a tag
+`v<version>` that matches the app's version publishes a GitHub release with the wheel, the
+sdist and their SHA-256 sums. The update installs from the tag itself; the files are there
+for a manual install (`uv tool install --force agent_deck_tray-<version>-py3-none-any.whl`).
+How to cut one: [docs/development.md](../docs/development.md#ci-and-releases).
 
 ## Commands
 
@@ -113,4 +119,5 @@ uv run agent-deck tray                      # run in the foreground from the che
 `status.py`, `setup_checks.py`, `board.py`, `autostart.py` and `instance.py` have no UI imports
 and are tested on their own; `tray.py` (pystray, main thread) and `guide.py` (Tk, a separate
 process: on macOS both need the main thread) only display them. `hatch_build.py` bundles
-`../host`, `../device` and `../lib` into the wheel without tests.
+`../host`, `../device` and `../lib` into the wheel without tests, and into the sdist as
+`host/`, `device/` and `lib/`, so a wheel built from the sdist has the same files.

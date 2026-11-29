@@ -1,8 +1,9 @@
 """Self-update from GitHub releases, like Phonnect: at most one check a day, the only request
 is GitHub's public API, and nothing installs without your click.
 
-A release is a tag `v<version>` on github.com/3sztof/agent-deck-pico. Until the first one is
-published there is nothing to find, and the menu shows no update. Updating runs
+A release is a tag `v<version>` on github.com/3sztof/agent-deck-pico, published by
+.github/workflows/release.yml (`make release`). Until the first one there is nothing to find,
+and the menu shows no update. Updating runs
 `uv tool install --force "git+https://github.com/...@v<version>#subdirectory=tray"` in a
 Terminal window, so you see what happens, and restarts the app afterwards.
 
