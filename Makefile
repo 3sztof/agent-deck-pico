@@ -19,7 +19,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check run repl reset ls df fonts tray-install hooks scan demo
+	test cmux-setup cmux-check tui-check herdr-check claude-hook run repl reset ls df fonts tray-install hooks scan demo
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -75,7 +75,7 @@ deck: ## Run the bridge in the foreground (cmux <-> board; holds the port; the m
 
 test-host: ## Bridge + device state + reporter tests (no board needed)
 	uv run --group dev pytest -q host tools
-	node --test opencode/reporter.test.js
+	node --test opencode/reporter.test.js opencode/deck.test.js
 
 test-tray: ## Menu bar app tests (no board needed)
 	cd tray && uv run --group dev pytest -q
@@ -123,6 +123,35 @@ cmux-check: ## Show which agents have cmux hooks and whether the deck can approv
 	chk codex    codex    ~/.codex/hooks.json                         "status + context (no approvals)"; \
 	chk omp      omp      ~/.omp/agent/extensions/cmux-omp-session.ts "status only (lifecycle hooks)"
 	@echo "Agents in a container / VM / plain ssh can't reach cmux: they don't show on the deck."
+
+# cmux-tui (Linux): its wrappers inject cmux's own Claude/Codex hooks. Approvals and context
+# need the agent-deck hook (Claude) and plugin (OpenCode); docs/setup.md, "Linux".
+TUI_SESSION ?= main
+
+tui-check: ## cmux-tui: session socket, agents, hook providers and the deck's integrations
+	@test -x "$(CMUX)" || { echo "cmux (cmux-tui) not on PATH"; exit 1; }
+	@$(CMUX) --session $(TUI_SESSION) server status | grep -E '^(status|socket) '
+	@$(CMUX) --session $(TUI_SESSION) agent list
+	@$(CMUX) --json agent hook status | python3 -c 'import json,sys; [print("%-10s %s" % (p["provider"], p["state"])) for p in json.load(sys.stdin).get("providers", []) if p["state"] != "absent"]' 2>/dev/null || true
+	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: make claude-hook"
+	@grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json* && echo "opencode   agent-deck plugin configured (approve + context)" || echo "opencode   agent-deck plugin missing: opencode/README.md"
+	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
+
+# herdr (Linux, Omarchy's multiplexer): same agent-deck hook and plugin as cmux-tui.
+HERDR_SESSION ?= default
+
+herdr-check: ## herdr: session, agents, herdr's own integrations and the deck's
+	@command -v herdr >/dev/null || { echo "herdr not on PATH"; exit 1; }
+	@herdr session list | awk -v s=$(HERDR_SESSION) 'NR==1 || $$1==s'
+	@herdr --session $(HERDR_SESSION) agent list | python3 -c 'import json,sys; [print("%-8s %-10s %s" % (a["pane_id"], a.get("agent") or "?", a["agent_status"])) for a in json.load(sys.stdin)["result"]["agents"]] or print("no agents")'
+	@herdr integration status | grep -E '^(claude|opencode|codex|pi|omp):' || true
+	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: make claude-hook"
+	@grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json* && echo "opencode   agent-deck plugin configured (approve + context)" || echo "opencode   agent-deck plugin missing: opencode/README.md"
+	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
+
+claude-hook: ## Print the Claude Code hook block for ~/.claude/settings.json (cmux-tui / herdr approvals)
+	@python3 -c 'import json,os; c="python3 "+os.path.abspath("host/agent_hook.py"); h=lambda t: [{"hooks":[{"type":"command","command":c,"timeout":t}]}]; print(json.dumps({"hooks":{"PermissionRequest":[dict(matcher="*",**h(120)[0])],"UserPromptSubmit":h(5),"PreToolUse":[dict(matcher="*",**h(5)[0])],"Stop":h(5)}},indent=2))'
+	@echo "Merge this into ~/.claude/settings.json (keep your other hooks), then restart Claude." >&2
 
 run: ## Hard-reset and attach to the deck's output
 	$(MPR) reset

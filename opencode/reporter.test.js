@@ -12,7 +12,7 @@ function info(id, parentID) {
 test("records parent/child execution boundaries", async () => {
   const directory = await mkdtemp(join(tmpdir(), "deck-reporter-"));
   try {
-    const r = new Reporter(join(directory, "report.json"), () => 4000);
+    const r = new Reporter(join(directory, "report.json"), () => 4000, null);
     r.record(info("parent"), "busy", 1000);
     r.record(info("child", "parent"), "busy", 2000);
     r.record(info("parent"), "succeeded", 3000);

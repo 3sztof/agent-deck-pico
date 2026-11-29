@@ -1,5 +1,12 @@
 # Optional OpenCode V2 reporter
 
+On cmux-tui and herdr (Linux) the plugin also answers OpenCode's permission prompts and
+choice questions from the deck (`deck.js`): neither multiplexer can answer them itself. It replies "once" or
+"reject", never "always", and only with listed options. Forms with free text, numbers,
+booleans, links or conditional fields stay in OpenCode. Reports there carry the cmux-tui
+terminal id (`$CMUX_TUI_TERMINAL_ID`) or the herdr pane id (`$HERDR_PANE_ID`), so sessions
+map to tabs and panes without cmux's bindings.
+
 Two things cmux's own OpenCode plugin doesn't give the deck:
 
 - **Real execution state for parent and child sessions.** Any busy subagent keeps its tab
@@ -52,7 +59,7 @@ can force a reload. The cmux integration (`cmux hooks opencode install`) must al
 so root sessions have terminal bindings. The reporter runs in the local server; a remote
 server's files are not visible to the local bridge. Remove the plugin entry to uninstall.
 
-Test without loading OpenCode: `node --test opencode/reporter.test.js`. No package
+Test without loading OpenCode: `node --test opencode/reporter.test.js opencode/deck.test.js`. No package
 installation is needed for these tests; OpenCode supplies `@opencode/plugin` when it loads the
 plugin.
 

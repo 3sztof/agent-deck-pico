@@ -16,8 +16,11 @@ What it does:
   manual edit approvals), question = one of the listed option labels. "always", "all",
   "bypass" and plan auto modes are never sent from the deck.
 
-Which agents can be answered: those with a blocking cmux Feed hook (Claude Code, OpenCode,
-Gemini, Cursor, Copilot, ...). Pi, Codex and omp only report status (docs/kb/cmux.md).
+cmux-tui and herdr (Linux) are separate backends: host/cmux_tui.py and host/herdr.py,
+chosen by settings.BACKEND.
+
+Which agents can be answered (cmux app): those with a blocking cmux Feed hook (Claude Code,
+OpenCode, Gemini, Cursor, Copilot, ...). Pi, Codex and omp only report status (docs/kb/cmux.md).
 Feed waits at most 120 s for an answer; after that the agent asks in its own terminal.
 """
 
@@ -692,6 +695,8 @@ class Service:
         self.health = {}
         self._state = {"board": "waiting", "port": None, "cmux": "ok", "snapshot": None,
                        "hello": None}
+        if hasattr(bridge, "attach"):  # cmux-tui: hooks ask the deck only while it's there
+            bridge.attach(self)
 
     def state(self):
         out = dict(self._state)
@@ -812,13 +817,56 @@ class Service:
                 need = False
 
 
+BACKENDS = ("cmux-app", "cmux-tui", "herdr")
+
+
+def backend(env=None, platform=None):
+    """settings.BACKEND, else the multiplexer the bridge runs in, else on Linux herdr (when
+    its default socket exists) or cmux-tui, else cmux-app. See settings.py."""
+    if settings.BACKEND in BACKENDS:
+        return settings.BACKEND
+    import cmux_tui
+    import herdr
+
+    env = os.environ if env is None else env
+    if env.get("CMUX_TUI_SOCKET"):
+        return "cmux-tui"
+    if env.get("HERDR_ENV") == "1" or env.get("HERDR_SOCKET_PATH"):
+        return "herdr"
+    if (platform or sys.platform) != "darwin":
+        if herdr.available(env):
+            return "herdr"
+        if cmux_tui.available(env):
+            return "cmux-tui"
+    return "cmux-app"
+
+
+def create(context=True):
+    """The bridge for the configured multiplexer (Bridge, cmux_tui.TuiBridge or
+    herdr.HerdrBridge)."""
+    which = backend()
+    if which == "herdr":
+        import herdr
+
+        return herdr.HerdrBridge(context=context)
+    if which == "cmux-tui":
+        import cmux_tui
+
+        return cmux_tui.TuiBridge(context=context)
+    return Bridge(Cmux(), context=context)
+
+
 def start_events(bridge, stop):
+    if hasattr(bridge, "start"):  # cmux-tui / herdr: event thread + approval socket
+        bridge.start(stop)
+        return
     threading.Thread(target=event_stream, args=(SOCK, bridge.enqueue_event, stop),
                      daemon=True).start()
 
 
 def run(args):
-    bridge = Bridge(Cmux(), context=not args.no_context)
+    bridge = create(context=not args.no_context)
+    log("backend", backend())
     stop = threading.Event()
     start_events(bridge, stop)
     if args.dump:

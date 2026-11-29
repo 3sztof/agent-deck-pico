@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { terminalId } from "./deck.js";
 
 export const TYPES = [
   "session.execution.started",
@@ -34,8 +35,9 @@ export function toolPreview(name, input) {
 }
 
 export class Reporter {
-  constructor(path, now = Date.now) {
+  constructor(path, now = Date.now, terminal = terminalId()) {
     this.path = path;
+    this.terminal = terminal ?? null; // cmux-tui terminal / herdr pane, binds root sessions
     this.now = now;
     this.sessions = new Map();
     this.activity = new Map(); // session id -> {prompt, tool, reply, at}
@@ -76,6 +78,7 @@ export class Reporter {
       started,
       finished: state === "busy" ? 0 : updated,
       updated,
+      ...(this.terminal ? { terminal: this.terminal } : {}),
     });
   }
 
