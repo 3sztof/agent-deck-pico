@@ -181,6 +181,24 @@ def most_urgent(tabs, unseen):
     return best
 
 
+def overview_rows(tabs):
+    """The overview's rows, in the order it draws them: tabs that need something first
+    (requests, waits, failures, finishes, work), idle ones after. Indices into tabs."""
+    busy = [i for i, w in enumerate(tabs) if w.get("d") or w.get("s") != "idle"]
+    idle = [i for i, w in enumerate(tabs) if not (w.get("d") or w.get("s") != "idle")]
+    return busy + idle
+
+
+def next_pick(rows, pick, step=1):
+    """The highlighted row after a press: the next row, wrapping. pick is an index into
+    tabs (None: start at the first row)."""
+    if not rows:
+        return None
+    if pick not in rows:
+        return rows[0]
+    return rows[(rows.index(pick) + step) % len(rows)]
+
+
 def breath(now, period_ms, floor=0.12):
     """Brightness factor floor..1 for a gentle "breathing" glow: a raised cosine, peak at
     t = 0, smooth at both ends. The LED never goes fully dark, so it reads as a glow."""

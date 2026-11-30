@@ -32,7 +32,16 @@ import config
 import gfx
 import link
 import theme as themes
-from deck_state import Completion, Decision, Hold, Replies, led_colour, most_urgent
+from deck_state import (
+    Completion,
+    Decision,
+    Hold,
+    Replies,
+    led_colour,
+    most_urgent,
+    next_pick,
+    overview_rows,
+)
 from gfx import H, W
 from hardware import (
     ACT_LABELS,
@@ -133,6 +142,7 @@ boot_until = None
 last_input = 0  # last button press (DONE jumps wait for JUMP_IDLE_MS after it)
 last_wake = 0  # last press or event worth a bright screen (dimming counts from here)
 asking = set()  # tabs whose agent waits in its terminal, to wake the screen once each
+pick_id = None  # overview: the highlighted row's tab id (X moves it, Y opens it)
 dimmed = False
 popup = None  # (text, pen, sub, until_ms)
 replies = Replies()
@@ -352,6 +362,12 @@ def press(right):
     global dirty
     d = current()
     if d is None:
+        if screens[cur] is None:  # overview: X highlights the next row, Y opens it
+            if right:
+                open_tab(picked())
+            else:
+                move_pick()
+            return
         if right:
             scroll_reply()
         else:
@@ -393,23 +409,48 @@ def openable(w):
     return can_open and w is not None and w["id"] != "?" and host_ok()
 
 
-def open_tab():
-    """Ask the bridge to bring this tab to the front in cmux."""
-    w = screens[cur]
+def open_tab(w=None):
+    """Ask the bridge to bring this tab (default: the one on screen) to the front."""
+    w = w or screens[cur]
     if openable(w):
         link.send({"t": "go", "id": w["id"]})
+
+
+def picked():
+    """The overview's highlighted tab: the one you moved to, else the one that needs you
+    most, else the first row."""
+    global pick_id
+    by_id = {w["id"]: w for w in workspaces}
+    if pick_id in by_id:
+        return by_id[pick_id]
+    i = most_urgent(workspaces, done_new)
+    rows = overview_rows(workspaces)
+    if i is None and rows:
+        i = rows[0]
+    return workspaces[i] if i is not None else None
+
+
+def move_pick():
+    global pick_id, dirty
+    rows = overview_rows(workspaces)
+    w = picked()
+    i = next_pick(rows, workspaces.index(w) if w else None)
+    pick_id = workspaces[i]["id"] if i is not None else None
+    dirty = True
 
 
 def home():
     """Tab screen: back to the overview. Overview: the tab that needs you most."""
     global cur, dirty
+    global pick_id
     if screens[cur] is None:
-        i = most_urgent(workspaces, done_new)
-        if i is None:
+        w = picked()
+        if w is None:
             return
-        cur = i + 1
+        cur = workspaces.index(w) + 1
     else:
         cur = 0
+    pick_id = None  # the highlight starts on what needs you most again
     arm()
     dirty = True
 
@@ -526,6 +567,13 @@ def draw_overview():
     # Idle tabs fold into one line at the end; they stay reachable with next.
     idle = [w for w in workspaces if w["s"] == "idle" and not w["d"]]
     busy = [w for w in workspaces if not (w["s"] == "idle" and not w["d"])]
+    sel = picked()
+    if sel in busy:  # the highlighted row must be on screen: start the list early enough
+        fit = max(1, (FOOT - (64 if not (asks or fails or turns or runs) else 4)
+                      - (16 if idle else 0) - 14 - (TOP + 47)) // 39)
+        k = busy.index(sel)
+        if k >= fit:
+            busy = busy[k - fit + 1:]
     # Room below the rows for the "+N more" line (14) and the idle line (16).
     bottom = FOOT - (64 if quiet else 4) - (16 if idle else 0) - 14
     prev, shown = None, 0
@@ -543,7 +591,11 @@ def draw_overview():
         new = w["id"] in done_new
         edge = T.warn if w["d"] else (T.state_pen(w["s"]) if new else None)
         ix = 12 if many else 4
+        if w is sel:
+            edge = T.fg  # the highlight: Y opens this one
         T.panel(ix, y, W - ix - 4, h, edge)
+        if w is sel:
+            gfx.text(">", ix - 8 if ix > 8 else W - 10, y + 13, T.fg, bg=T.bg)
         gfx.rect(ix, y, 3, h, T.state_pen("ask" if w["d"] else w["s"]))
         gfx.text(gfx.fit(w["n"], W - ix - 14, 2), ix + 8, y + 3, T.text, 2)  # the task
         x = ix + 8
@@ -561,14 +613,23 @@ def draw_overview():
                  bg=T.bg)
         y += 14
     if idle:
-        names = ", ".join(w["n"] for w in idle)
-        gfx.text(gfx.fit("{} idle: {}".format(len(idle), names), W - 16), 8, y + 2, T.dim,
-                 bg=T.bg)
+        if sel in idle:  # highlighted idle tab: name it first, in the highlight colour
+            rest = [w["n"] for w in idle if w is not sel]
+            text = "> {}  ({} idle{})".format(sel["n"], len(idle),
+                                             ": " + ", ".join(rest) if rest else "")
+            gfx.text(gfx.fit(text, W - 16), 8, y + 2, T.fg, bg=T.bg)
+        else:
+            names = ", ".join(w["n"] for w in idle)
+            gfx.text(gfx.fit("{} idle: {}".format(len(idle), names), W - 16), 8, y + 2, T.dim,
+                     bg=T.bg)
         y += 16
     if quiet:
         T.pet("sleep" if not workspaces else "idle", W // 2, FOOT - 34, 3, frame, "ui",
               y, FOOT)
-    return ("", "")
+    if not workspaces:
+        return ("", "")
+    more = len(workspaces) > 1
+    return (("next", T.dim) if more else "", ("open", T.info) if openable(sel) else "")
 
 
 def model_tag(w, x, y):
@@ -875,7 +936,7 @@ def render():
 
 
 def handle(msg):
-    global host_note, dirty
+    global host_note, dirty, cur, pick_id
     t = msg.get("t")
     if t == "s":
         apply(msg)
@@ -883,7 +944,9 @@ def handle(msg):
         link.send({"t": "hi", "app": "agent-deck", "v": DECK_VERSION})
     elif t == "gone":
         if msg.get("ok"):
-            show_popup("OPENED", T.info, "in cmux", 900)
+            # the tab is on your computer now: the deck goes back to the overview
+            cur, pick_id = 0, None
+            show_popup("OPENED", T.info, "on your computer", 900)
         else:
             show_popup("NOT OPENED", T.err, str(msg.get("m") or "check cmux"))
     elif t == "ack":

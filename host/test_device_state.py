@@ -159,3 +159,19 @@ def test_done_breathes_smoothly_between_dim_and_full():
     blue = state.led_colour(now=1500, level=40, host=True, decision_left=None, asks=False,
                             err_new=False, done_new=False, running=True, breathe_ms=3000)
     assert blue == (0, 0, 10), "only the finish breathes"
+
+
+def test_overview_rows_busy_first_then_idle_in_tab_order():
+    ws = [tab("I1", "idle"), tab("R", "run"), tab("I2", "idle"), tab("Q", "idle", ["x"]),
+          tab("D", "done")]
+    assert state.overview_rows(ws) == [1, 3, 4, 0, 2], "a request makes an idle tab busy"
+    assert state.overview_rows([]) == []
+
+
+def test_next_pick_walks_the_rows_and_wraps():
+    rows = [1, 3, 4, 0, 2]
+    assert state.next_pick(rows, None) == 1, "no highlight yet: the first row"
+    assert state.next_pick(rows, 4) == 0
+    assert state.next_pick(rows, 2) == 1, "from the last row back to the first"
+    assert state.next_pick(rows, 7) == 1, "a tab that went away: start over"
+    assert state.next_pick([], 1) is None
