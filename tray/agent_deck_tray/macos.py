@@ -69,6 +69,36 @@ def set_status_image(icon, level, board):
         return False
 
 
+def update_menu(icon, items):
+    """Change titles, enabled and checkmarks of a running pystray darwin Icon's NSMenu in
+    place (items: menu.Item rows with the structure the menu was built from), so an open
+    menu stays open. False when it can't (not macOS, pystray changed): the caller rebuilds
+    the menu then."""
+    if not MAC:
+        return False
+    try:
+        from AppKit import NSOffState, NSOnState
+
+        nsmenu = icon._menu_handle[0]  # pystray 0.19: (NSMenu, callbacks)
+
+        def walk(nsmenu, items):
+            for ns, it in zip(nsmenu.itemArray(), items, strict=False):
+                if ns.isSeparatorItem():
+                    continue
+                if ns.title() != it.text:
+                    ns.setTitle_(it.text)
+                ns.setEnabled_(it.enabled)
+                if it.checked is not None:
+                    ns.setState_(NSOnState if it.checked else NSOffState)
+                if it.submenu is not None and ns.submenu() is not None:
+                    walk(ns.submenu(), it.submenu)
+
+        walk(nsmenu, items)
+        return True
+    except Exception:
+        return False
+
+
 def dock_identity(name="Agent Deck"):
     """Name and icon of this process in the Dock and the app switcher."""
     if not MAC:

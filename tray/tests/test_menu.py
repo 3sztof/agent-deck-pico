@@ -1,0 +1,95 @@
+"""The menu's structure key: text changes update in place, new items rebuild
+(docs/kb/tray-linux.md)."""
+
+import types
+
+import pytest
+
+from agent_deck_tray import menu, mode, paths, tray, updates
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    """A TrayApp without a bridge, an icon or a main loop: only what _items reads."""
+    monkeypatch.setattr(paths, "state_dir", lambda: tmp_path)
+    monkeypatch.setattr(tray.autostart, "login_enabled", lambda: False)
+    a = tray.TrayApp.__new__(tray.TrayApp)
+    a.state = {"board": "connected", "hello": {"v": "abc"}, "snapshot": {"w": []}}
+    a.version, a.busy, a.can_open = "abc", "", True
+    a.release = {}
+    a.backend, a.mode_text, a.auto_backend, a.sessions = "herdr", "herdr", "herdr", []
+    return a
+
+
+def tab(i, s="run", rs=5):
+    return {"id": "t%d" % i, "n": "tab %d" % i, "wn": "demo-%d" % i, "s": s, "rs": rs}
+
+
+def test_elapsed_time_and_summary_keep_the_structure(app):
+    app.state["snapshot"]["w"] = [tab(1, rs=5)]
+    first = app._items()
+    app.state["snapshot"]["w"] = [tab(1, rs=65)]
+    second = app._items()
+    assert first[1].text != second[1].text
+    assert menu.structure(first) == menu.structure(second)
+
+
+def test_tabs_reordering_keeps_the_structure(app):
+    app.state["snapshot"]["w"] = [tab(1, "run"), tab(2, "done")]
+    first = app._items()
+    app.state["snapshot"]["w"] = [tab(1, "done"), tab(2, "run")]
+    assert menu.structure(first) == menu.structure(app._items())
+
+
+def test_a_new_tab_changes_the_structure(app):
+    app.state["snapshot"]["w"] = [tab(1)]
+    first = app._items()
+    app.state["snapshot"]["w"] = [tab(1), tab(2)]
+    assert menu.structure(first) != menu.structure(app._items())
+
+
+def test_an_update_line_changes_the_structure(app, monkeypatch):
+    first = app._items()
+    monkeypatch.setattr(updates, "available", lambda release, current: "9.9.9")
+    assert menu.structure(first) != menu.structure(app._items())
+
+
+def test_a_new_session_changes_the_structure(app, tmp_path):
+    mode.save("herdr")
+    first = app._items()
+    app.sessions = ["work"]
+    second = app._items()
+    assert menu.structure(first) != menu.structure(second)
+    app.sessions = ["work"]
+    assert menu.structure(second) == menu.structure(app._items())
+
+
+def test_a_tab_row_opens_the_tab_shown_when_clicked(app):
+    opened = []
+    app.bridge = types.SimpleNamespace(focus=lambda t: (opened.append(t["id"]), (True, ""))[1])
+    app.state["snapshot"]["w"] = [tab(1, "run"), tab(2, "done")]
+    row = app._items()[1]
+    app.state["snapshot"]["w"] = [tab(1, "done"), tab(2, "done")]
+    row.action()
+    import time
+
+    for _ in range(50):
+        if opened:
+            break
+        time.sleep(0.01)
+    assert opened == ["t1"]
+
+
+def test_clean_drops_extra_separators():
+    a = menu.Item("a")
+    assert menu.clean([menu.SEP, a, menu.SEP, menu.SEP]) == [a]
+
+
+def test_pystray_items_call_the_action():
+    import pystray
+
+    called = []
+    item = menu.to_pystray([menu.Item("x", lambda: called.append(1), checked=True)],
+                           pystray)[0]
+    item(None)
+    assert called == [1] and item.checked is True

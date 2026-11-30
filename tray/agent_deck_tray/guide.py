@@ -9,6 +9,10 @@ herdr app / herdr / cmux-tui: the multiplexer runs; (Linux) the serial port is y
 can answer Claude Code and OpenCode (the agent-deck hook and plugin).
 Both: the board runs the current deck (Flash firmware / Install the deck).
 
+The window is Tk on macOS (TkGuide) and GTK 3 on Linux (guide_gtk.py): uv's standalone Python
+has a Tk without Xft, so on Linux it only had a bitmap font (docs/kb/tray-linux.md). Both show
+the same checks, buttons and notes from this module.
+
 Board actions need the serial port, which the running app holds: the guide asks the app to do
 them (paths.send_request) and shows its progress from the status file.
 The password field is cleared after saving; the password is never shown or logged.
@@ -60,7 +64,87 @@ def checks(version=None):
             setup_checks.password_works(), setup_checks.cmux_hooks()] + last
 
 
-class Guide:
+def act(action):
+    """What a check's button does; returns the note to show. Board actions go to the running
+    app (it holds the port). Shared by the Tk (macOS) and GTK (Linux) windows."""
+    try:
+        if action in paths.REQUESTS:
+            paths.send_request(action)
+            return ("Hold BOOTSEL on the Pico while you plug it in; the app flashes it "
+                    "as soon as the RP2350 drive appears." if action == "flash" else
+                    "Installing the deck (about a minute); the board shows a still "
+                    "frame meanwhile.")
+        if action == "cmux_hooks":
+            ok, out = integrations.install_cmux_hooks(setup_checks.CMUX_CLI)
+            return ("cmux hooks installed. Restart agents that were already running."
+                    if ok else "cmux could not install the hooks: {}".format(out))
+        if action == "install_claude":
+            p = integrations.install_claude()
+            return "Added the agent-deck hook to {} (backup next to it). Restart " \
+                   "Claude Code.".format(p)
+        if action == "remove_claude":
+            integrations.remove_claude()
+            return "Removed the agent-deck hook from {}.".format(integrations.claude_settings())
+        if action == "install_opencode":
+            p = integrations.install_opencode()
+            return "Installed the plugin in {}. Restart OpenCode.".format(p)
+        if action == "remove_opencode":
+            integrations.remove_opencode()
+            return "Removed the agent-deck plugin. Restart OpenCode."
+    except (OSError, ValueError) as e:
+        return "That didn't work: {}".format(e)
+    return ""
+
+
+def save_password(pw):
+    """The cmux app's socket password from the field: checked against cmux, then saved."""
+    if not pw:
+        return "Type the password first."
+    ok, why = setup_checks.login(pw)
+    if not ok:
+        return "cmux did not accept it ({}). Nothing saved.".format(why)
+    try:
+        keychain.set(pw)
+    except OSError as e:
+        return "Could not save to the Keychain: {}".format(e)
+    return "Saved. The bridge uses it on its next connection (within a few seconds)."
+
+
+def button(c):
+    """The button label for a check, or None."""
+    if c.action in BUTTONS and (not c.ok or c.action.startswith("remove_")):
+        return BUTTONS[c.action]
+    return None
+
+
+def detail(c):
+    return (c.detail + ("\n" + c.fix if c.fix and not c.ok else "")).strip()
+
+
+ALL_SET = "All set. The icon's dot shows your agents' state."
+MISSING = ("The setup guide needs Tk." if MAC else
+           "The setup guide needs GTK 3 (Arch: sudo pacman -S gtk3).")
+
+
+def available():
+    """Can this machine show the guide? (Linux: GTK 3 through PyGObject; macOS: Tk.)"""
+    import importlib.util
+
+    if MAC:
+        return importlib.util.find_spec("_tkinter") is not None
+    try:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # noqa: F401
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+class TkGuide:
+    """The guide on macOS."""
+
     def __init__(self):
         import tkinter as tk
         from tkinter import ttk
@@ -120,71 +204,29 @@ class Guide:
             ttk.Label(row, text="\u2713" if c.ok else "\u2717", width=2,
                       foreground="#2e9e5b" if c.ok else "#d64545",
                       font=("", 16, "bold")).pack(side="left", anchor="n")
-            if c.action in BUTTONS and (not c.ok or c.action.startswith("remove_")):
-                ttk.Button(row, text=BUTTONS[c.action],
+            if button(c):
+                ttk.Button(row, text=button(c),
                            command=lambda a=c.action: self.act(a)).pack(side="right", anchor="n")
             body = ttk.Frame(row)
             body.pack(side="left", fill="x", expand=True)
             ttk.Label(body, text="{}. {}".format(i, c.title), font=("", 13, "bold")).pack(
                 anchor="w")
-            text = c.detail + ("\n" + c.fix if c.fix and not c.ok else "")
-            if text.strip():
-                ttk.Label(body, text=text.strip(), wraplength=440, justify="left").pack(
+            if detail(c):
+                ttk.Label(body, text=detail(c), wraplength=440, justify="left").pack(
                     anchor="w")
         if not quiet and all(c.ok for c in results):
-            self.note.config(text="All set. The icon's dot shows your agents' state.")
+            self.note.config(text=ALL_SET)
 
     def save(self):
         pw = self.entry.get()
         self.entry.delete(0, "end")
-        if not pw:
-            self.note.config(text="Type the password first.")
-            return
-        ok, why = setup_checks.login(pw)
-        if not ok:
-            self.note.config(text="cmux did not accept it ({}). Nothing saved.".format(why))
-            return
-        try:
-            keychain.set(pw)
-        except OSError as e:
-            self.note.config(text="Could not save to the Keychain: {}".format(e))
-            return
-        self.note.config(text="Saved. The bridge uses it on its next connection (within a "
-                              "few seconds).")
+        self.note.config(text=save_password(pw))
         self.check(quiet=True)
 
     def act(self, action):
-        """A check's button. Board actions go to the running app (it holds the port)."""
-        try:
-            if action in paths.REQUESTS:
-                paths.send_request(action)
-                note = ("Hold BOOTSEL on the Pico while you plug it in; the app flashes it "
-                        "as soon as the RP2350 drive appears." if action == "flash" else
-                        "Installing the deck (about a minute); the board shows a still "
-                        "frame meanwhile.")
-            elif action == "cmux_hooks":
-                ok, out = integrations.install_cmux_hooks(setup_checks.CMUX_CLI)
-                note = ("cmux hooks installed. Restart agents that were already running."
-                        if ok else "cmux could not install the hooks: {}".format(out))
-            elif action == "install_claude":
-                p = integrations.install_claude()
-                note = "Added the agent-deck hook to {} (backup next to it). Restart " \
-                       "Claude Code.".format(p)
-            elif action == "remove_claude":
-                integrations.remove_claude()
-                note = "Removed the agent-deck hook from {}.".format(
-                    integrations.claude_settings())
-            elif action == "install_opencode":
-                p = integrations.install_opencode()
-                note = "Installed the plugin in {}. Restart OpenCode.".format(p)
-            elif action == "remove_opencode":
-                integrations.remove_opencode()
-                note = "Removed the agent-deck plugin. Restart OpenCode."
-            else:
-                return
-        except (OSError, ValueError) as e:
-            note = "That didn't work: {}".format(e)
-        self.note.config(text=note)
+        note = act(action)
+        if note:
+            self.note.config(text=note)
         self.check(quiet=True)
 
     def forget(self):
@@ -203,5 +245,10 @@ class Guide:
 
 
 def main():
-    Guide().run()
+    if MAC:
+        TkGuide().run()
+    else:
+        from agent_deck_tray import guide_gtk
+
+        guide_gtk.GtkGuide().run()
     return 0

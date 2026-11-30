@@ -111,3 +111,40 @@ def test_guide_requests_round_trip(tmp_path, monkeypatch):
     assert paths.take_request() == "flash" and paths.take_request() is None
     with pytest.raises(ValueError):
         paths.send_request("rm")
+
+
+def test_guide_buttons_and_notes(monkeypatch):
+    from agent_deck_tray import guide, integrations, paths
+
+    sent = []
+    monkeypatch.setattr(paths, "send_request", sent.append)
+    assert "BOOTSEL" in guide.act("flash") and "about a minute" in guide.act("install_board")
+    assert sent == ["flash", "install_board"]
+    monkeypatch.setattr(integrations, "install_opencode", lambda: "/x/plugins/agent-deck")
+    assert guide.act("install_opencode") == ("Installed the plugin in /x/plugins/agent-deck. "
+                                             "Restart OpenCode.")
+
+    def broken():
+        raise OSError("read-only")
+    monkeypatch.setattr(integrations, "install_claude", broken)
+    assert guide.act("install_claude") == "That didn't work: read-only"
+    assert guide.act("nothing") == ""
+    bad = sc.Check(False, "t", "d", "fix it", "install_claude")
+    good = sc.Check(True, "t", "d", "fix it", "remove_claude")
+    assert guide.button(bad) == "Connect Claude Code" and guide.detail(bad) == "d\nfix it"
+    assert guide.button(good) == "Disconnect" and guide.detail(good) == "d"
+    assert guide.button(sc.Check(True, "t", "d", "", "install_claude")) is None
+
+
+def test_guide_needs_gtk_on_linux_not_tk(monkeypatch):
+    import gi
+
+    from agent_deck_tray import guide
+
+    monkeypatch.setattr(guide, "MAC", False)
+    assert guide.available() is True
+
+    def missing(name, version):
+        raise ValueError("Namespace Gtk not available")
+    monkeypatch.setattr(gi, "require_version", missing)
+    assert guide.available() is False

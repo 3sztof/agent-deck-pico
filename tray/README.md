@@ -20,9 +20,11 @@ it doesn't need a checkout. From a checkout, `make tray-install` does the same.
 
 Only one program can use the board's port: don't run `make deck` while the app runs.
 
-On Linux the icon uses the panel's StatusNotifierItem tray (Waybar, KDE, GNOME with the AppIndicator extension) and needs
-the system's `libayatana-appindicator`; the setup guide window needs Tk (Arch: `sudo pacman -S
-libayatana-appindicator tk`). You need access to the board's serial port (Arch: group `uucp`,
+On Linux the icon uses the panel's StatusNotifierItem tray (Omarchy, Waybar, KDE, GNOME with
+the AppIndicator extension). Left or right click opens the menu. It needs the system's
+`libayatana-appindicator`, which brings GTK 3 and libdbusmenu; the setup guide is a GTK window
+that follows your desktop's font and light or dark theme (Arch: `sudo pacman -S
+libayatana-appindicator`). You need access to the board's serial port (Arch: group `uucp`,
 see [docs/setup.md](../docs/setup.md#the-herdr-app-herdr-and-cmux-tui)).
 
 ## The setup guide
@@ -58,6 +60,10 @@ your agents' hooks keep working in password mode. To undo: set Socket control mo
 | **Mode** | which multiplexer: Automatic (shows what it picked), herdr app, herdr (terminal), cmux-tui; cmux app on macOS. With any but the cmux app chosen: **Session**, the live sessions. Choosing one restarts the app |
 | **Settings** | Setup guide, Edit bridge settings, Edit board settings, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
+
+**Omarchy with the Shibumi bar:** Shibumi keeps its own list of pinned tray icons, separate
+from Omarchy's bar. The first time, Agent Deck is in Shibumi's "Tray Apps" drawer; pin it
+there to keep it on the bar.
 
 <p align="center"><img src="../docs/demo/menubar-icons.png" width="600" alt="The menu bar
 icon on dark and light menu bars: an amber dot needs you, red failed, green finished, blue
@@ -129,8 +135,11 @@ uv run agent-deck tray                      # run in the foreground from the che
 ```
 
 `status.py`, `setup_checks.py`, `board.py`, `firmware.py`, `integrations.py`, `autostart.py` and
-`instance.py` have no UI imports and are tested on their own; `tray.py` (pystray, main thread) and `guide.py` (Tk, a separate
-process: on macOS both need the main thread) only display them. `hatch_build.py` bundles
+`instance.py` have no UI imports and are tested on their own, and so is `menu.py` (the menu as
+data). `tray.py` builds the menu; `linux_tray.py` shows it on Linux (its own tray item) and
+pystray on macOS. The setup guide (`guide.py`: Tk on macOS, `guide_gtk.py` on Linux) is a
+separate process, because on macOS Tk and the menu bar icon both need the main thread. Both
+only display what the tested modules return. `hatch_build.py` bundles
 `../host`, `../device`, `../lib` and `../opencode` into the wheel without tests, and into the
 sdist as `host/`, `device/`, `lib/` and `opencode/`, so a wheel built from the sdist has the
 same files.

@@ -6,8 +6,10 @@ doing (a board install or update, an app update). Board, Mode and Settings are s
 The icon's dot follows the deck's LED: amber needs you, red failed / problem, green finished,
 blue working, none idle. A dimmed, hollow deck means no board is connected.
 
-AppKit may only be touched from the main thread (pystray owns it): every menu and icon update
-goes through _on_main. The bridge runs in its own threads.
+The menu is built as menu.Item rows; the icon object (linux_tray.Icon on Linux, PystrayIcon on
+macOS) rebuilds it only when its structure changes, so an open menu stays open. AppKit and
+GLib may only be touched from their main thread: the icon objects move every update there.
+The bridge runs in its own threads.
 """
 
 import logging
@@ -30,6 +32,7 @@ from agent_deck_tray import (
     integrations,
     keychain,
     macos,
+    menu,
     mode,
     paths,
     setup_checks,
@@ -60,15 +63,77 @@ def _on_main(fn):
         fn()
 
 
-class TrayApp:
-    def __init__(self):
+class PystrayIcon:
+    """pystray behind the same small interface as linux_tray.Icon: macOS, and Linux when
+    linux_tray can't load. The menu is rebuilt only when its structure changes; on macOS
+    text and checkmarks change in the open NSMenu (macos.update_menu)."""
+
+    def __init__(self, title, image_fn):
         if sys.platform.startswith("linux"):  # SNI tray, not the X11 fallback (no Wayland)
             os.environ.setdefault("PYSTRAY_BACKEND", "appindicator")
         import pystray
 
         self.pystray = pystray
+        self.image_fn = image_fn
+        self.items = []
+        self.structure = None
+        self.icon = pystray.Icon("agent-deck", icon=image_fn(44), title=title,
+                                 menu=pystray.Menu(lambda: menu.to_pystray(self.items,
+                                                                           pystray)))
+
+    def run(self, setup):
+        def ready(icon):
+            icon.visible = True
+            setup(self)
+        self.icon.run(setup=ready)
+
+    def stop(self):
+        _on_main(self.icon.stop)
+
+    def set_icon(self, level=None, connected=True):
+        def now():
+            self.icon.icon = self.image_fn(44)
+            # macOS: replace pystray's flat PNG with a template image that matches the
+            # other menu bar icons (pystray's setter above runs first, on this thread)
+            macos.set_status_image(self.icon, level, connected)
+        _on_main(now)
+
+    def set_title(self, title):
+        _on_main(lambda: setattr(self.icon, "title", title))
+
+    def set_menu(self, items):
+        def now():
+            key = menu.structure(items)
+            self.items = items
+            if key != self.structure or not macos.update_menu(self.icon, items):
+                self.structure = key
+                self.icon.update_menu()
+        _on_main(now)
+
+    def notify(self, message, title="Agent Deck"):
+        _on_main(lambda: self.icon.notify(message, title))
+
+
+def make_icon(title, image_fn):
+    if sys.platform.startswith("linux"):
+        from agent_deck_tray import linux_tray
+
+        cls = linux_tray.load()
+        if cls:
+            try:
+                return cls(title, image_fn)
+            except Exception as e:
+                log.warning("own tray item failed (%s): using pystray", e)
+    return PystrayIcon(title, image_fn)
+
+
+class TrayApp:
+    def __init__(self):
         self.backend = mode.apply()
-        log.info("mode: %s", mode.describe())
+        self.mode_text = mode.describe()
+        self.auto_backend = mode.auto_backend()
+        self.sessions = []
+        log.info("mode: %s", self.mode_text)
         # Same process reads and writes the Keychain item: no "allow access" prompts later.
         if sys.platform == "darwin":
             bridge.keychain_password = keychain.get
@@ -78,18 +143,22 @@ class TrayApp:
         self.version = board.version()
         self.state = dict(self.service.state(), backend=self.backend)
         self.dark = dark_mode()
-        self.key = None
+        self.key = ("noboard", False, self.dark)
         self.busy = ""  # a board install in progress: its current step
         self.release = updates.check(paths.state_dir() / "updates.json",
                                      fetch=lambda repo: None)  # cached answer, no request
         self.stop = threading.Event()
-        self.icon = pystray.Icon("agent-deck", icon=icons.tray_icon("noboard", self.dark),
-                                 title="Agent Deck", menu=pystray.Menu(self._items))
+        self._refresh_lock = threading.Lock()
+        self.icon = make_icon("Agent Deck", self._image)
+        self.icon.set_menu(self._items())
+
+    def _image(self, size):
+        lv, connected, dark = self.key
+        return icons.tray_icon(lv, dark, size=size, board=connected)
 
     # -- lifecycle --
     def run(self):
         def setup(icon):
-            icon.visible = True
             bridge.start_events(self.bridge, self.stop)
             threading.Thread(target=self._bridge_loop, name="bridge", daemon=True).start()
             threading.Thread(target=self._housekeeping, name="housekeeping",
@@ -129,12 +198,13 @@ class TrayApp:
                     time.monotonic() > first_check + 56:
                 last_update_check = time.monotonic()
                 self._check_updates()
-            dark = dark_mode()
-            if dark != self.dark:
-                self.dark = dark
-                self.refresh()
-            else:
-                self.refresh()  # elapsed times in the menu
+            self.dark = dark_mode()
+            if self.backend in mode.SESSION_MODES and mode.saved() != mode.AUTO:
+                try:
+                    self.sessions = mode.sessions(self.backend)
+                except Exception as e:
+                    log.debug("sessions: %s", e)
+            self.refresh()  # elapsed times in the menu
             if not checked and time.monotonic() > first_check:
                 checked = True
                 self._first_run_guide()
@@ -159,7 +229,7 @@ class TrayApp:
     def quit(self, *_):
         self.stop.set()
         self.service.stop.set()
-        _on_main(self.icon.stop)
+        self.icon.stop()
 
     # -- state --
     def _on_state(self, state):
@@ -171,93 +241,94 @@ class TrayApp:
         self.refresh()
 
     def refresh(self):
-        _on_main(self._refresh_now)
-
-    def _refresh_now(self):
-        try:
-            lv, connected = status.icon_parts(self.state)
-            if self.busy:
-                lv, connected = "run", True
-            key = (lv, connected, self.dark)
-            if key != self.key:
-                self.key = key
-                self.icon.icon = icons.tray_icon(lv, self.dark, board=connected)
-                # macOS: replace pystray's flat PNG with a template image that matches the
-                # other menu bar icons (pystray's setter above runs first, on this thread)
-                macos.set_status_image(self.icon, lv, connected)
-            self.icon.title = "Agent Deck: " + status.summary(self.state)
-            self.icon.update_menu()
-        except Exception:
-            log.exception("menu refresh failed")
+        """Icon, title and menu from the current state. Any thread; the icon object moves
+        the changes to the UI thread."""
+        with self._refresh_lock:
+            try:
+                lv, connected = status.icon_parts(self.state)
+                if self.busy:
+                    lv, connected = "run", True
+                key = (lv, connected, self.dark)
+                if key != self.key:
+                    self.key = key
+                    self.icon.set_icon(lv, connected)
+                self.icon.set_title("Agent Deck: " + status.summary(self.state))
+                self.icon.set_menu(self._items())
+            except Exception:
+                log.exception("menu refresh failed")
 
     # -- menu --
     def _items(self):
-        Item, Menu, sep = self.pystray.MenuItem, self.pystray.Menu, self.pystray.Menu.SEPARATOR
+        """The menu as menu.Item rows (menu.py): rebuilt only when its structure changes."""
+        Item, SEP = menu.Item, menu.SEP
         st = self.state
-        yield Item(status.summary(st), None, enabled=False)
-        for row in status.rows(st)[:12]:
-            yield Item("   " + row.label, self._opener(row.id) if self.can_open else None,
-                       enabled=self.can_open)
+        items = [Item(status.summary(st), enabled=False)]
+        for i, row in enumerate(status.rows(st)[:12]):
+            items.append(Item("   " + row.label, self._opener(i) if self.can_open else None,
+                              enabled=self.can_open))
         # Only what needs doing gets a top-level line.
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(
             st, self.version)
         newer = updates.available(self.release, __version__)
-        if attention or newer:
-            yield sep
+        items.append(SEP)
         if attention:
-            yield Item(attention, self.install_board, enabled=not self.busy)
+            items.append(Item(attention, self.install_board, enabled=not self.busy,
+                              key="attention"))
         if newer:
-            yield Item("Update Agent Deck to {}".format(newer), self.update_app)
-        yield sep
+            items.append(Item("Update Agent Deck to {}".format(newer), self.update_app,
+                              key="update"))
+        items.append(SEP)
         line = ("Board: " + self.busy) if self.busy else status.board_line(st, self.version)
         verb = ("Update" if status.needs_update(st, self.version) else
                 "Reinstall" if st.get("hello") else "Install")
-        yield Item("Board", Menu(
-            Item(line, None, enabled=False),
+        items.append(Item("Board", submenu=[
+            Item(line, enabled=False),
             Item("Board code: {}".format((st.get("hello") or {}).get("v") or "unknown"),
-                 None, enabled=False),
+                 enabled=False),
             Item("{} agent-deck on the board".format(verb), self.install_board,
                  enabled=not self.busy and st.get("board") == "connected"),
             Item("Flash firmware (new board)...", self.flash_firmware, enabled=not self.busy),
-        ))
-        yield Item("Mode: " + mode.describe(), Menu(*self._mode_items()))
-        yield Item("Settings", Menu(
-            Item("Setup guide...", lambda *_: self.open_guide()),
-            Item("Edit bridge settings...", lambda *_: self.edit_settings("host")),
-            Item("Edit board settings...", lambda *_: self.edit_settings("board")),
-            Item("Start at login", self.toggle_login,
-                 checked=lambda _: autostart.login_enabled()),
+        ]))
+        items.append(Item("Mode: " + self.mode_text, submenu=self._mode_items()))
+        items.append(Item("Settings", submenu=[
+            Item("Setup guide...", self.open_guide),
+            Item("Edit bridge settings...", lambda: self.edit_settings("host")),
+            Item("Edit board settings...", lambda: self.edit_settings("board")),
+            Item("Start at login", self.toggle_login, checked=autostart.login_enabled()),
             Item("Check for updates", self.check_updates_now),
-            Item("Open log", lambda *_: autostart.open_path(paths.log_file())),
-            Item("Agent Deck {}".format(__version__), None, enabled=False),
-        ))
-        yield Item("Quit Agent Deck", self.quit)
+            Item("Open log", lambda: autostart.open_path(paths.log_file())),
+            Item("Agent Deck {}".format(__version__), enabled=False),
+        ]))
+        items.append(Item("Quit Agent Deck", self.quit))
+        return menu.clean(items)
 
     def _mode_items(self):
-        Item, Menu = self.pystray.MenuItem, self.pystray.Menu
+        Item = menu.Item
+        saved, session = mode.saved(), mode.saved_session()
+        items = []
         for m in mode.MODES:
             if not mode.available(m):
                 continue
             label = mode.LABELS[m]
             if m == mode.AUTO:
-                label = "Automatic (now {})".format(mode.auto_backend())
-            yield Item(label, self._mode_setter(m), radio=True,
-                       checked=lambda _, m=m: mode.saved() == m)
-        if self.backend in mode.SESSION_MODES and mode.saved() != mode.AUTO:
+                label = "Automatic (now {})".format(self.auto_backend)
+            items.append(Item(label, self._mode_setter(m), radio=True, checked=saved == m,
+                              key=m))
+        if self.backend in mode.SESSION_MODES and saved != mode.AUTO:
             default = mode.DEFAULT_SESSION[self.backend]
-            names = [n for n in mode.sessions(self.backend) if n != default]
-            current = mode.saved_session()
-            if current and current not in names:
-                names.append(current)
-            yield Menu.SEPARATOR
-            yield Item("Session", Menu(
+            names = [n for n in self.sessions if n != default]
+            if session and session not in names:
+                names.append(session)
+            items.append(menu.SEP)
+            items.append(Item("Session", submenu=[
                 Item("{} (default)".format(default), self._mode_setter(self.backend, None),
-                     radio=True, checked=lambda _: not mode.saved_session()),
+                     radio=True, checked=not session, key=""),
                 *[Item(n, self._mode_setter(self.backend, n), radio=True,
-                       checked=lambda _, n=n: mode.saved_session() == n) for n in names]))
+                       checked=session == n, key=n) for n in names]]))
+        return items
 
     def _mode_setter(self, m, session=None):
-        def choose(*_):
+        def choose():
             if m == mode.saved() and session == mode.saved_session():
                 return
             mode.save(m, session)
@@ -328,8 +399,15 @@ class TrayApp:
         except (OSError, ValueError) as e:
             self.notify("Could not start the update: {}".format(e))
 
-    def _opener(self, tab_id):
-        def open_tab(*_):
+    def _opener(self, index):
+        """Opens the tab shown in row `index` when clicked (rows reorder as agents change
+        state; the menu keeps its items, so the row looks its tab up then)."""
+        def open_tab():
+            rows = status.rows(self.state)
+            if index >= len(rows):
+                return
+            tab_id = rows[index].id
+
             def go():
                 ok, why = self.bridge.focus({"id": tab_id})
                 if not ok:
@@ -339,13 +417,13 @@ class TrayApp:
 
     def notify(self, message):
         log.info("notification: %s", message)
-        _on_main(lambda: self._notify_now(message))
+        self._notify_now(message)
 
     def _notify_now(self, message):
         try:
             self.icon.notify(message, "Agent Deck")
-        except Exception:
-            pass
+        except Exception as e:
+            log.debug("notification failed: %s", e)
 
     def toggle_login(self, *_):
         if autostart.login_enabled():
@@ -355,11 +433,10 @@ class TrayApp:
         self.refresh()
 
     def open_guide(self):
-        import importlib.util
+        from agent_deck_tray import guide
 
-        if importlib.util.find_spec("_tkinter") is None:  # Arch's python has no Tk by default
-            self.notify("The setup guide needs Tk (Arch: sudo pacman -S tk). In a terminal: "
-                        "agent-deck doctor")
+        if not guide.available():
+            self.notify(guide.MISSING + " In a terminal: agent-deck doctor")
             return
         subprocess.Popen([sys.executable, "-m", "agent_deck_tray", "guide"],
                          start_new_session=True)

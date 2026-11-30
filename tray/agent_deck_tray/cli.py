@@ -182,6 +182,9 @@ def cmd_board(args):
 def cmd_guide(args):
     from agent_deck_tray import guide
 
+    if not guide.available():
+        print(guide.MISSING + " The same checks as text: agent-deck doctor")
+        return 1
     return guide.main()
 
 

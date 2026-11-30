@@ -17,6 +17,7 @@ dashboard-only commands they mention don't exist in this repo.
 | [hardware-display.md](hardware-display.md) | touching `lib/hardware.py`, screen speed, buttons, rotation |
 | [graphics.md](graphics.md) | drawing, fonts, the pet, frame rate |
 | [memory.md](memory.md) | caching data, large buffers, any `MemoryError` or lock-up |
+| [tray-linux.md](tray-linux.md) | the app's tray icon, menu and setup guide on Linux (`linux_tray.py`, `menu.py`, `guide_gtk.py`) |
 | [workflow.md](workflow.md) | deploying, testing on the board, recovering a hung board |
 | [practices.md](practices.md) | starting any task: how to profile, debug memory, verify visuals, scope |
 

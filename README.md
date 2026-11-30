@@ -44,8 +44,8 @@ workspace.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
 - Optional: a 3D printer for the [case and desk stand](#case-and-desk-stand), plus six M3
   heat-set inserts and six M3 screws.
-- Linux only: `libayatana-appindicator` (for the tray icon) and Tk (for the setup window).
-  On Arch: `sudo pacman -S libayatana-appindicator tk`.
+- Linux only: `libayatana-appindicator` (it brings GTK 3 and libdbusmenu, which the tray icon
+  and the setup window use). On Arch: `sudo pacman -S libayatana-appindicator`.
 
 ## Get started
 
