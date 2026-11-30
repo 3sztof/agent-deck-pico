@@ -1,8 +1,23 @@
 # Configuration
 
-Two files, both committed (no secrets). Every option is optional; the defaults are shown.
+Every option has a default, so you only set what you want to change. Your settings live in
+two files of your own, outside the app and the repo, so app updates and `git pull` keep them:
 
-## Board: `device/config.py` (needs `make deploy` after a change)
+| File | Changes | Open it with | Takes effect |
+|---|---|---|---|
+| `~/.config/agent-deck/settings.py` | the bridge on your computer (tables below: "Computer") | **Settings > Edit bridge settings** | after restarting the app (or `make deck`) |
+| `~/.config/agent-deck/config.py` | the board (tables below: "Board") | **Settings > Edit board settings** | after **Board > Reinstall agent-deck on the board** (or `make deploy`) |
+
+Opening one from the menu creates it with every option listed and commented out: uncomment
+a line and change the value. Both are Python, with the same names as the defaults in
+`host/settings.py` and `device/config.py`. `$XDG_CONFIG_HOME` replaces `~/.config`. A file
+with a syntax error is skipped with a line in the log (bridge), or stops the board install
+with the error before anything is copied (board). `agent-deck status` shows which files exist.
+
+The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck mode`) win over
+`BACKEND` and `SESSION` in your settings file. **Automatic** uses what the files say.
+
+## Board (`config.py`)
 
 | Option | Default | What it does |
 |---|---|---|
@@ -40,14 +55,16 @@ Two files, both committed (no secrets). Every option is optional; the defaults a
 | `FAST_SPI` | `True` | Display link at 75 MHz (19.5 ms per frame) instead of 24 MHz |
 | `PET_SKIN` | `"robot"` | Pet on the shared boot splash shown before the deck starts |
 
-## Computer: `host/settings.py` (read when `make deck` starts)
+## Computer (`settings.py`)
 
 | Option | Default | What it does |
 |---|---|---|
-| `BACKEND` | `None` | `"cmux-app"`, `"cmux-tui"` or `"herdr"`. `None` = the multiplexer the bridge runs in, else on Linux herdr (if `~/.config/herdr/herdr.sock` exists), then cmux-tui, else the cmux app. The tray app has its own choice: **Mode** in its menu, or `agent-deck mode` |
-| `SESSION` | `None` | cmux-tui or herdr session. `None` = the one the bridge runs in, else `$CMUX_TUI_SESSION` / `$HERDR_SESSION`, else cmux-tui's `main` / herdr's default |
+| `BACKEND` | `None` | `"cmux-app"`, `"cmux-tui"` or `"herdr"`. `None` = the multiplexer the bridge runs in, else on Linux herdr (if `~/.config/herdr/herdr.sock` exists), then cmux-tui; on macOS the cmux app, or herdr when cmux isn't installed. The app's **Mode** menu wins over this |
+| `SESSION` | `None` | cmux-tui or herdr session. `None` = the one the bridge runs in, else `$CMUX_TUI_SESSION` / `$HERDR_SESSION`, else cmux-tui's `main` / herdr's default. The app's **Mode > Session** wins over this |
 | `SOCKET` | `None` | Multiplexer socket path. `None` = cmux app: `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock`; cmux-tui and herdr: the socket of `SESSION` |
 | `PORT` | `None` | Serial port. `None` = first USB device with vendor id 2e8a. `make deck PORT=...` / `--port` override it |
+| `CONTEXT_MAX_AGE_H` | `6` | Ignore Feed activity older than this many hours when showing context (cmux app). `0` = no limit |
+| `PROMPTS` | `3` | How many of your latest prompts per workspace to send |
 | `CONTEXT` | `True` | Send prompts, replies and the current tool to the deck. `False` = titles, status and decisions only (`--no-context`) |
 | `SHOW_MODEL` | `True` | Show the model (`opus-5.5`, `auto`) next to the agent. cmux doesn't report it, so the bridge reads it from the agent's own session log (omp, pi, Claude Code; `host/models.py`). If an agent changes its log format, the model just isn't shown |
 | `HIDE_WORKSPACES` | `[]` | Workspace titles (or substrings, case-insensitive) to leave off the deck |
@@ -57,9 +74,11 @@ Two files, both committed (no secrets). Every option is optional; the defaults a
 | `RESEND_S` | `3.0` | Seconds between snapshots when nothing changes (heartbeat). Keep it well under the deck's `HOST_TIMEOUT_S` |
 | `VERBOSE` | `False` | Log every snapshot and the deck's own output (`-v`) |
 
-`uv run python host/bridge.py --dump --pretty` prints the snapshots with no board attached, which shows exactly what the deck would get.
+From a checkout, `uv run python host/bridge.py --dump --pretty` prints the snapshots with no
+board attached, which shows exactly what the deck would get.
 
 On Linux, agents ask the bridge for approvals over its own socket,
 `$XDG_RUNTIME_DIR/agent-deck/deck.sock` (else `~/.local/state/agent-deck/run/deck.sock`).
 `AGENT_DECK_SOCKET` overrides the path for the bridge, the Claude hook and the OpenCode plugin
 alike. Its directory must be yours and closed to others (0700); otherwise nothing connects.
+On macOS (herdr mode) it is `~/.local/state/agent-deck/run/deck.sock`.

@@ -1,9 +1,9 @@
 # Agent Deck
 
-A small USB screen on your desk for the coding agents running in [cmux](https://cmux.com) on
-your Mac, or in [herdr](https://herdr.dev) or cmux-tui on Linux. It shows what every agent is doing, lights up when one needs you or has finished, and
-lets you allow, deny or answer an agent's request with its four buttons, without switching
-windows.
+A small USB screen on your desk for the coding agents you run in [cmux](https://cmux.com),
+[herdr](https://herdr.dev) or cmux-tui, on macOS or Linux. It shows what every agent is doing,
+lights up when one needs you or has finished, and lets you allow, deny or answer an agent's
+request with its four buttons, without switching windows.
 
 <p align="center">
   <img src="docs/demo/agent-deck.gif" width="286" alt="agent-deck: overview, a working tab, an
@@ -23,18 +23,76 @@ workspace.
 
 - A [Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) with a
   [Pimoroni Pico Display Pack 2.0](https://shop.pimoroni.com/products/pico-display-pack-2-0)
-  (320x240 screen, four buttons, RGB LED), and a USB cable. No Wi-Fi is used.
-- A Mac with [cmux](https://cmux.com) and your agents running in cmux terminals, or Linux
-  with [herdr](https://herdr.dev) (Omarchy's agent multiplexer) or cmux-tui. Linux setup:
-  [docs/setup.md](docs/setup.md#linux-with-herdr-or-cmux-tui); what each one supports:
-  [docs/setup.md](docs/setup.md#what-works-in-each-mode).
-- [uv](https://docs.astral.sh/uv/) for the host tools; Node.js only to run the optional
-  OpenCode reporter's tests.
+  (320x240 screen, four buttons, RGB LED), and a USB data cable. No Wi-Fi is used.
+- Your agents running in one of these:
 
-Quick start: `make setup`, flash the firmware, `make deploy`, `make cmux-setup`, then
-`make tray-install` for the menu bar app (a tray icon on Linux). Step by step: [docs/setup.md](docs/setup.md).
+  | Multiplexer | Runs on | Mode in the app |
+  |---|---|---|
+  | [cmux](https://cmux.com), the app | macOS | `cmux app` |
+  | [herdr](https://herdr.dev) (Omarchy ships it) | Linux, macOS | `herdr` |
+  | cmux-tui, the terminal version of cmux | Linux | `cmux-tui` |
 
-## At a glance
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
+- Linux only: `libayatana-appindicator` (for the tray icon) and Tk (for the setup window).
+  On Arch: `sudo pacman -S libayatana-appindicator tk`. Omarchy already has the first one.
+
+## Get started
+
+Everything after the install runs from the Agent Deck app: a menu bar icon on macOS, a tray
+icon on Linux.
+
+**1. Install the app.**
+
+```sh
+uv tool install git+https://github.com/3sztof/agent-deck-pico#subdirectory=tray
+~/.local/bin/agent-deck install
+```
+
+`agent-deck install` adds Agent Deck to your apps (Spotlight, or the app launcher on Linux),
+starts it at login and starts it now. If your shell can't find `agent-deck` later, run
+`uv tool update-shell` and open a new terminal. While the repository is private, the first
+command needs your GitHub login for git (for example `gh auth setup-git`).
+
+On Linux, also give yourself the serial port once, then log out and back in:
+`sudo usermod -aG uucp $USER` (Arch; Debian and Ubuntu use the `dialout` group).
+
+**2. Follow the setup guide.** It opens when the app first starts. You can open it again any
+time from **Settings > Setup guide**. Each step is checked live and has a button where the app
+can fix it:
+
+| Step | cmux app | herdr, cmux-tui |
+|---|---|---|
+| Talk to the multiplexer | set a socket password in cmux and type the same one into the guide | nothing to do |
+| Connect your agents | **Install cmux hooks** | **Connect Claude Code**, **Connect OpenCode** |
+| Put MicroPython on a new board | **Flash firmware** | **Flash firmware** |
+| Put the deck on the board | **Install the deck** | **Install the deck** |
+
+To flash a new board, press **Flash firmware**, then hold the **BOOTSEL** button on the Pico
+while you plug it in. The app downloads Pimoroni MicroPython, checks its checksum, copies it
+to the board and then installs the deck. All of this takes about two minutes. A board that
+already runs MicroPython only needs **Install the deck**.
+
+Restart any agent that was running before you connected it: agents load their hooks when
+they start.
+
+**3. Check the mode.** **Mode** in the menu shows which multiplexer the app uses.
+**Automatic** picks the one you have: on macOS the cmux app, or herdr when cmux isn't
+installed; on Linux herdr first, then cmux-tui. To pick by hand, choose **Mode > herdr**,
+**cmux-tui** or **cmux app**. The app restarts in that mode. A herdr or cmux-tui mode also
+gets a **Session** submenu for named sessions.
+
+From a terminal: `agent-deck mode herdr`, `agent-deck mode cmux-tui --session work`,
+`agent-deck mode auto`.
+
+## Everyday use
+
+| LED | Means |
+|---|---|
+| Amber | a request or a question waits for you (blinks when under 20 s are left) |
+| Red | a run failed |
+| Green, breathing | an agent finished and waits for your next prompt |
+| Dim blue | agents are working, nothing needs you |
+| Red, slow blink | Agent Deck on the computer stopped |
 
 <table>
   <tr>
@@ -44,29 +102,51 @@ Quick start: `make setup`, flash the firmware, `make deploy`, `make cmux-setup`,
   </tr>
 </table>
 
-| LED | Means |
-|---|---|
-| Amber | a request or a question waits for you (blinks when under 20 s are left) |
-| Red | a run failed |
-| Green, breathing | an agent finished and waits for your next prompt |
-| Dim blue | agents are working, nothing needs you |
-| Red, slow blink | the bridge on the computer is gone |
-
 The deck only ever sends **allow once**, **deny**, **approve a plan with manual edits** and
-**one of the listed answers**: never "always", "all tools" or bypass modes.
+**one of the listed answers**: never "always", "all tools" or bypass modes. Buttons and
+screens: [Using the deck](docs/using.md). Which agents you can answer in each mode:
+[docs/setup.md](docs/setup.md#what-works-in-each-mode).
+
+**Settings.** **Settings > Edit bridge settings** and **Edit board settings** open your own
+settings files, `~/.config/agent-deck/settings.py` and `config.py`, with every option listed
+and commented out. App updates keep these files. Restart the app after a bridge change, and
+use **Board > Reinstall agent-deck on the board** after a board change. Every option:
+[Configuration](docs/configuration.md).
+
+**Updates.** The app checks GitHub once a day and shows **Update Agent Deck to x.y.z** in the
+menu when there is a new release. When the board runs older code than the app ships, the menu
+shows **Update agent-deck on the board**.
+
+## If something's wrong
+
+`agent-deck doctor` runs the setup guide's checks in a terminal. `agent-deck status` shows the
+mode, the board and where the log is (also **Settings > Open log**).
+
+| You see | Do |
+|---|---|
+| "No board connected" | Plug the board in, using a data cable. A new board needs **Flash firmware** first |
+| "Board: connected, no deck on it" | **Install agent-deck on the board** in the menu |
+| "cmux refused the socket password" | **Settings > Setup guide**, then type the password from cmux again |
+| "herdr not reachable" or "cmux-tui not reachable" | Start the multiplexer, or pick the right **Mode** or **Session** |
+| An agent doesn't show up | Restart it: agents load hooks at startup |
+| A request shows on the deck but can't be answered | That agent only reports its status in this mode: answer in the terminal ([what works where](docs/setup.md#what-works-in-each-mode)) |
+| The LED blinks red slowly | Agent Deck stopped: open it again, or run `agent-deck start` |
+| The board hangs | Unplug it and plug it back in ([recovery](docs/kb/workflow.md#recovering-a-hung-board)) |
+
+To remove everything: `agent-deck uninstall`, then `uv tool uninstall agent-deck-tray`.
 
 ## Documentation
 
 | Read | For |
 |---|---|
 | [Using the deck](docs/using.md) | screens, buttons, states, the LED, replies |
-| [Setup](docs/setup.md) | firmware, deploy, cmux hooks, socket password, which agents work |
-| [Menu bar app](tray/README.md) | install, the setup guide, the menu, updates |
-| [OpenCode reporter](opencode/README.md) | what OpenCode tabs need to show subagents, tools and replies |
-| [Configuration](docs/configuration.md) | every setting on the board and on the Mac |
-| [How it works](docs/how-it-works.md) | the bridge, the cmux socket, what the deck may send |
-| [Development](docs/development.md) | tests, screenshots, the demo, the devcontainer, commit scans, file map |
-| [Knowledge base](docs/kb/README.md) | measured findings: cmux, display speed, memory, recovering a hung board |
+| [Setup details](docs/setup.md) | what the setup guide does, the cmux socket password, which agents work in each mode |
+| [The app](tray/README.md) | the menu, the setup guide, commands, updates |
+| [Configuration](docs/configuration.md) | every setting on the board and on the computer |
+| [OpenCode plugin](opencode/README.md) | what the plugin records for OpenCode tabs |
+| [How it works](docs/how-it-works.md) | the bridge, the multiplexer sockets, what the deck may send |
+| [Development](docs/development.md) | working from a checkout: `make deploy`, `make deck`, tests, screenshots, releases |
+| [Knowledge base](docs/kb/README.md) | measured findings: cmux, herdr, display speed, memory, recovering a hung board |
 
 ## License
 

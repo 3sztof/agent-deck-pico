@@ -158,5 +158,10 @@ def remove_app():
     return False
 
 
-def open_path(path):
-    subprocess.Popen(["open" if MAC else "xdg-open", str(path)])
+def open_path(path, edit=False):
+    """Open path with its default app; edit=True: in the default text editor (macOS `open -t`,
+    so a .py file doesn't open in an IDE that runs it)."""
+    if MAC:
+        subprocess.Popen(["open", "-t", str(path)] if edit else ["open", str(path)])
+    else:
+        subprocess.Popen(["xdg-open", str(path)])

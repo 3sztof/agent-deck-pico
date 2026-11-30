@@ -44,7 +44,15 @@ load the plugin (or set the bridge's `CONTEXT = False`, which hides all agents' 
 
 ## Load
 
-Add the absolute path to this directory to `plugins` in OpenCode's `opencode.json(c)`:
+With the app: **Connect OpenCode** in the setup guide (or `agent-deck connect opencode`). It
+copies this plugin to `~/.config/opencode/plugins/agent-deck/`, which OpenCode loads by
+itself, and refreshes it on app updates. **Disconnect** removes it. On the cmux app the guide
+doesn't ask for it, because cmux's own plugin answers requests; connect it anyway to get the
+prompt, tool and reply on the deck.
+
+From a checkout (development), add the absolute path to this directory to `plugins` in
+OpenCode's `opencode.json(c)` instead. Don't do both: OpenCode would load the plugin twice
+(the setup guide warns about that).
 
 ```jsonc
 {

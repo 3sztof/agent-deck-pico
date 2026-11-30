@@ -98,6 +98,19 @@ def icon_parts(state):
     return lv, state.get("board") in ("connected", "paused")
 
 
+NO_DECK_AFTER_S = 10  # the deck says hi within ~2 s of a connection; bare MicroPython never
+
+
+def no_deck(state, now=None):
+    """Connected for a while and the board never said hi: no deck on it (a new board)."""
+    import time
+
+    if state.get("board") != "connected" or state.get("hello"):
+        return False
+    since = state.get("connected_at")
+    return bool(since) and (now or time.time()) - since > NO_DECK_AFTER_S
+
+
 def needs_update(state, version):
     hello = state.get("hello")
     return bool(hello) and hello.get("v") != version
@@ -109,6 +122,8 @@ def board_line(state, version):
         return "Board: updating..."
     if b != "connected":
         return "Board: not connected"
+    if no_deck(state):
+        return "Board: connected, no deck on it"
     if needs_update(state, version):
         return "Board: connected, update available"
     if state.get("hello"):
@@ -120,6 +135,8 @@ def board_attention(state, version):
     """The one board line worth a top-level menu item, else None (the rest is in Board >)."""
     if state.get("board") == "paused":
         return "Board: updating..."
+    if no_deck(state):
+        return "Install agent-deck on the board"
     if state.get("board") == "connected" and needs_update(state, version):
         return "Update agent-deck on the board"
     return None

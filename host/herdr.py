@@ -64,6 +64,18 @@ def socket_path(env=None, session=None):
     return os.path.join(config_dir(env), "sessions", name, "herdr.sock")
 
 
+def sessions(env=None):
+    """Names of the sessions with a socket: "default" first, then the named ones."""
+    base = config_dir(env)
+    out = ["default"] if os.path.exists(os.path.join(base, "herdr.sock")) else []
+    try:
+        names = sorted(os.listdir(os.path.join(base, "sessions")))
+    except OSError:
+        names = []
+    return out + [n for n in names
+                  if os.path.exists(os.path.join(base, "sessions", n, "herdr.sock"))]
+
+
 def available(env=None):
     env = os.environ if env is None else env
     return (env.get("HERDR_ENV") == "1" or bool(env.get("HERDR_SOCKET_PATH"))

@@ -203,7 +203,8 @@ def test_backend_selection(monkeypatch, tmp_path):
     (cfg / "herdr").mkdir(parents=True)
     (cfg / "herdr" / "herdr.sock").touch()
     assert bridge.backend(env, "linux") == "herdr", "herdr wins outside any multiplexer"
-    assert bridge.backend(env, "darwin") == "cmux-app"
+    assert bridge.backend(env, "darwin", cmux_app=True) == "cmux-app"
+    assert bridge.backend(env, "darwin", cmux_app=False) == "herdr", "herdr-only Mac"
     monkeypatch.setattr(bridge.settings, "BACKEND", "cmux-tui")
     assert bridge.backend(env, "linux") == "cmux-tui"
 
@@ -282,3 +283,14 @@ def test_event_stream_subscribes_per_pane_and_resubscribes(tmp_path):
     stop.set()
     assert got[:3] == ["connected", "pane.agent_status_changed", "pane_created"]
     assert len(fake.subs) == 2, "a new pane renews the subscription"
+
+
+def test_sessions_lists_live_sockets(tmp_path):
+    env = {"XDG_CONFIG_HOME": str(tmp_path)}
+    assert herdr.sessions(env) == []
+    base = tmp_path / "herdr"
+    (base / "sessions" / "work").mkdir(parents=True)
+    (base / "sessions" / "work" / "herdr.sock").touch()
+    (base / "sessions" / "stale").mkdir()
+    (base / "herdr.sock").touch()
+    assert herdr.sessions(env) == ["default", "work"]

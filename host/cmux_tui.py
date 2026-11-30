@@ -64,6 +64,15 @@ def socket_path(env=None, session=None):
     return os.path.join(socket_dir(env), (name or "main") + ".sock")
 
 
+def sessions(env=None):
+    """Names of the sessions with a socket in socket_dir ("main", ...)."""
+    try:
+        names = os.listdir(socket_dir(env))
+    except OSError:
+        return []
+    return sorted(n[:-5] for n in names if n.endswith(".sock"))
+
+
 def available(env=None):
     return os.path.isdir(socket_dir(env)) or bool((env or os.environ).get("CMUX_TUI_SOCKET"))
 

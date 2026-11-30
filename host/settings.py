@@ -1,5 +1,7 @@
-# agent-deck host bridge settings (host/bridge.py, `make deck`).
-# Command-line flags override these: `bridge.py --help`. No secrets here; committed.
+# agent-deck host bridge settings (host/bridge.py, `make deck`, the menu bar app).
+# These are the defaults; don't edit them for your own setup: put your values in
+# ~/.config/agent-deck/settings.py (the end of this file loads it). Command-line flags
+# override both: `bridge.py --help`. No secrets here; committed.
 
 # Which multiplexer: "cmux-app" (the macOS app), "cmux-tui" or "herdr" (Linux terminal
 # multiplexers; herdr is Omarchy's). None = the one the bridge runs in ($CMUX_TUI_SOCKET,
@@ -58,3 +60,10 @@ RESEND_S = 3.0
 
 # Log every snapshot and the deck's own output to stderr.
 VERBOSE = False
+
+# ---- end of settings ----
+# Your own values go in ~/.config/agent-deck/settings.py (same names; the menu bar app's
+# Settings > Edit bridge settings creates it). They win over everything above.
+import userconfig  # noqa: E402
+
+userconfig.apply(globals())

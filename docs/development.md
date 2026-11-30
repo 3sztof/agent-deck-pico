@@ -1,5 +1,40 @@
 # Development
 
+## Working from a checkout
+
+Regular users install the app and do everything from it ([README](../README.md#get-started)).
+From a checkout, the `make` targets do the same steps with your working tree, which is what
+you want while changing the code. They need [uv](https://docs.astral.sh/uv/).
+
+```sh
+make setup                  # host tools into .venv
+make firmware flash         # MicroPython on a board in BOOTSEL mode (BOOT_VOLUME=... if not found)
+make deploy                 # lib/ + device/ (+ ~/.config/agent-deck/config.py) onto the board
+make deck                   # the bridge in the foreground, instead of the app
+make tray-install           # or: install the app from this checkout
+make cmux-setup             # cmux hooks for every agent on PATH (cmux app), then cmux-check
+make herdr-check            # herdr / cmux-tui: session, agents, hook and plugin status
+make tui-check
+make claude-hook            # a Claude hook block pointing at this checkout's host/agent_hook.py
+```
+
+Run either the app or `make deck`, not both: they compete for the board's serial port. Stop
+both before `make deploy`, `make shot` or `make repl` (the app's own board install pauses
+itself). `make deck` reads `host/settings.py` and then `~/.config/agent-deck/settings.py`, the
+same as the app, but ignores the app's **Mode** choice. Set `BACKEND` and `SESSION` in your
+settings file, or run `make deck` inside the multiplexer. `make deck PORT=/dev/cu.usbmodem101`
+picks a port.
+
+On macOS, `make deck` started in a cmux terminal works with cmux's default socket mode
+(**cmux processes only**). Started anywhere else it needs the socket password
+([setup](setup.md#cmux-socket-access)); it reads `$CMUX_SOCKET_PASSWORD`, then the file named
+by `$CMUX_SOCKET_PASSWORD_FILE`, then the Keychain item the setup guide saves.
+
+Don't load the OpenCode plugin from the checkout and through the app (**Connect OpenCode**)
+at the same time: OpenCode would load it twice.
+
+## Commands
+
 ```sh
 make setup                                             # host tools into .venv
 make hooks                                             # secret / PII scans before every commit
@@ -44,8 +79,9 @@ secret key never enters the container; the setup script imports your public key 
 | `lib/` | Device library shared with the boot splash: hardware pins and orientation, UI helpers, the pet, fonts |
 | `host/bridge.py` | cmux <-> board: snapshots, replies, open-in-cmux, socket password |
 | `host/tabs.py` | Per-tab state from cmux events, hook sessions and reporter files |
-| `host/deviceset.py` | The board's file set and code version (shared by `make deploy` and the menu bar app) |
-| `tray/` | Menu bar app (its own uv package) |
+| `host/deviceset.py` | The board's file set and code version (shared by `make deploy` and the menu bar app); appends your `~/.config/agent-deck/config.py` |
+| `host/userconfig.py` | Your settings files in `~/.config/agent-deck/` (bridge and board) |
+| `tray/` | Menu bar app (its own uv package): setup guide, firmware flashing (`firmware.py`), agent hook / plugin install (`integrations.py`) |
 | `tools/release.py` | The app's version in its three files; `make release` and the release workflow use it |
 | `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`) |
 | `opencode/` | Optional OpenCode execution reporter |

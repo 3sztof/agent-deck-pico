@@ -428,3 +428,14 @@ def test_client_recovers_when_session_list_is_empty_at_first(tmp_path):
     assert c.f is None
     assert c.call("session.snapshot") == {"workspaces": []}
     srv.close()
+
+
+def test_sessions_lists_sockets(tmp_path):
+    env = {"XDG_RUNTIME_DIR": str(tmp_path)}
+    assert cmux_tui.sessions(env) == []
+    d = tmp_path / "cmux-tui-{}".format(os.getuid())
+    d.mkdir()
+    (d / "main.sock").touch()
+    (d / "work.sock").touch()
+    (d / "notes.txt").touch()
+    assert cmux_tui.sessions(env) == ["main", "work"]

@@ -13,7 +13,11 @@ It records measured findings from this hardware and from cmux: display speed, me
 quirks, recovery steps, the cmux socket and Feed API.
 
 - Device code is MicroPython, not CPython. Verify with `make check` (ruff + mpy-cross).
-- Host code: `make test` (bridge, device state on CPython, reporter, menu bar app).
+- Host code: `make test` (bridge, device state on CPython, reporter, menu bar app). In a
+  sandbox with a long `$TMPDIR`, use `TMPDIR=/tmp make test` (Unix socket path limit).
+- Two flows: users install the app and do everything from it (README, `tray/`); developers
+  use `make` from a checkout (`docs/development.md`). A user-facing step must work from the
+  app; keep the `make` target working too.
 - Use `docs/vendor/` as the API source of truth. Old blog posts often target the pre-1.29 API.
 - No board attached: say so; never claim on-device behaviour you did not observe.
 - Board attached: verify visuals with `make shot PAGE=<name>` (exact framebuffer PNG; look at

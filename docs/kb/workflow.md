@@ -113,3 +113,21 @@ When to use what:
 - The CI steps passed locally on Python 3.12 in a clean worktree: `make check`, `make test`
   (131 host + tools, 18 node, 36 tray), every pre-commit hook, gitleaks, `uv build`.
   actionlint 1.7.12 (`mise exec actionlint@1.7.12 -- actionlint`) found nothing.
+
+## The user flow runs from the app (2026-11-30)
+
+- The app now bundles `opencode/` too (wheel: `agent_deck_tray/opencode/{index,deck,reporter}.js`,
+  `package.json`, no `*.test.js`). `hatch_build.source()` used to look for `*.py` only, so a
+  JS-only folder raised `FileNotFoundError`; it now accepts `*.js`.
+- `uv tool run --isolated --from "git+file://<repo>#subdirectory=tray" agent-deck --version`
+  built and ran 0.1.0 from the committed HEAD in ~20 s: the README's git-URL install works
+  with no checkout on the user's side.
+- Pimoroni's release asset `pico2_w-v1.29.0-2-pimoroni-micropython.uf2` (2,574,848 bytes) has
+  sha256 `fbe9ad38...cae8fd81` (GitHub API `digest`). The app and `make firmware` both check it.
+- Host and tray tests that bind Unix sockets under `tmp_path` fail with
+  `OSError: AF_UNIX path too long` when `$TMPDIR` is a long sandbox path (macOS socket paths
+  max out at 104 bytes). `TMPDIR=/tmp make test` passed: 139 host + tools, 18 node, 56 tray.
+- `agent-deck doctor` on a Mac with cmux in password mode listed every cmux-app check as ok
+  (cmux hooks found for opencode, codex, omp). Not yet tested here: **Flash firmware** with a
+  real board in BOOTSEL, and the guide's buttons on Linux. [INFERENCE: the flash path follows
+  `make flash`, which is known to work.]

@@ -1,7 +1,7 @@
 """The menu bar app: runs the bridge (cmux <-> board) and shows your agents.
 
 Top level: a summary, one row per agent tab (click: open it in cmux), and only what needs
-doing (a board update, an app update). Board and Settings are submenus.
+doing (a board install or update, an app update). Board, Mode and Settings are submenus.
 
 The icon's dot follows the deck's LED: amber needs you, red failed / problem, green finished,
 blue working, none idle. A dimmed, hollow deck means no board is connected.
@@ -24,7 +24,10 @@ from agent_deck_tray import (
     __version__,
     autostart,
     board,
+    bridgepath,
+    firmware,
     icons,
+    integrations,
     keychain,
     mode,
     paths,
@@ -109,7 +112,16 @@ class TrayApp:
         first_check = time.monotonic() + 4
         checked = False
         last_update_check = 0.0
-        while not self.stop.wait(5):
+        try:
+            integrations.refresh()  # after an app update: the installed hook and plugin
+        except OSError as e:
+            log.warning("could not refresh the agent integrations: %s", e)
+        tick = 0
+        while not self.stop.wait(1):  # requests from the setup guide each second
+            self._take_request()
+            tick += 1
+            if tick % 5:
+                continue
             # first look at GitHub a minute after start (not during login), then hourly;
             # updates.check itself asks at most once a day
             if time.monotonic() - last_update_check > 3600 and \
@@ -127,10 +139,21 @@ class TrayApp:
                 self._first_run_guide()
 
     def _first_run_guide(self):
-        """Open the guide once at start when the app can't reach cmux on its own."""
-        if self.state.get("cmux") not in (None, "ok"):
-            log.info("cmux refused the bridge: opening the setup guide")
+        """Open the guide once at start when something needs setting up: cmux refuses the
+        bridge, or the very first start (no board yet, agents not connected)."""
+        first = not (paths.state_dir() / "guide-shown").exists()
+        if self.state.get("cmux") not in (None, "ok") or first:
+            log.info("opening the setup guide (%s)", "first start" if first else "cmux refused")
+            (paths.state_dir() / "guide-shown").touch()
             self.open_guide()
+
+    def _take_request(self):
+        """Board actions the setup guide asked for (it can't use the serial port itself)."""
+        action = paths.take_request()
+        if action == "install_board":
+            self.install_board()
+        elif action == "flash":
+            self.flash_firmware()
 
     def quit(self, *_):
         self.stop.set()
@@ -139,7 +162,7 @@ class TrayApp:
 
     # -- state --
     def _on_state(self, state):
-        self.state = state = dict(state, backend=self.backend)
+        self.state = state = dict(state, backend=self.backend, busy=getattr(self, "busy", ""))
         try:
             paths.write_status(state)
         except OSError:
@@ -183,17 +206,21 @@ class TrayApp:
             yield Item("Update Agent Deck to {}".format(newer), self.update_app)
         yield sep
         line = ("Board: " + self.busy) if self.busy else status.board_line(st, self.version)
-        verb = "Update" if status.needs_update(st, self.version) else "Reinstall"
+        verb = ("Update" if status.needs_update(st, self.version) else
+                "Reinstall" if st.get("hello") else "Install")
         yield Item("Board", Menu(
             Item(line, None, enabled=False),
             Item("Board code: {}".format((st.get("hello") or {}).get("v") or "unknown"),
                  None, enabled=False),
             Item("{} agent-deck on the board".format(verb), self.install_board,
                  enabled=not self.busy and st.get("board") == "connected"),
+            Item("Flash firmware (new board)...", self.flash_firmware, enabled=not self.busy),
         ))
         yield Item("Mode: " + mode.describe(), Menu(*self._mode_items()))
         yield Item("Settings", Menu(
             Item("Setup guide...", lambda *_: self.open_guide()),
+            Item("Edit bridge settings...", lambda *_: self.edit_settings("host")),
+            Item("Edit board settings...", lambda *_: self.edit_settings("board")),
             Item("Start at login", self.toggle_login,
                  checked=lambda _: autostart.login_enabled()),
             Item("Check for updates", self.check_updates_now),
@@ -203,33 +230,57 @@ class TrayApp:
         yield Item("Quit Agent Deck", self.quit)
 
     def _mode_items(self):
-        Item = self.pystray.MenuItem
+        Item, Menu = self.pystray.MenuItem, self.pystray.Menu
         for m in mode.MODES:
             if not mode.available(m):
                 continue
             label = mode.LABELS[m]
             if m == mode.AUTO:
-                label = "Automatic (now {})".format(self._auto_backend())
+                label = "Automatic (now {})".format(mode.auto_backend())
             yield Item(label, self._mode_setter(m), radio=True,
                        checked=lambda _, m=m: mode.saved() == m)
+        if self.backend in ("herdr", "cmux-tui") and mode.saved() != mode.AUTO:
+            default = "default" if self.backend == "herdr" else "main"
+            names = [n for n in mode.sessions(self.backend) if n != default]
+            current = mode.saved_session()
+            if current and current not in names:
+                names.append(current)
+            yield Menu.SEPARATOR
+            yield Item("Session", Menu(
+                Item("{} (default)".format(default), self._mode_setter(self.backend, None),
+                     radio=True, checked=lambda _: not mode.saved_session()),
+                *[Item(n, self._mode_setter(self.backend, n), radio=True,
+                       checked=lambda _, n=n: mode.saved_session() == n) for n in names]))
 
-    @staticmethod
-    def _auto_backend():
-        saved = settings.BACKEND
-        settings.BACKEND = None
-        try:
-            return bridge.backend()
-        finally:
-            settings.BACKEND = saved
-
-    def _mode_setter(self, m):
+    def _mode_setter(self, m, session=None):
         def choose(*_):
-            if m == mode.saved():
+            if m == mode.saved() and session == mode.saved_session():
                 return
-            mode.save(m)
-            log.info("mode changed to %s: restarting", m)
+            mode.save(m, session)
+            log.info("mode changed to %s (session %s): restarting", m, session or "default")
             self.restart()
         return choose
+
+    def edit_settings(self, which):
+        import userconfig
+
+        if which == "host":
+            path, defaults = userconfig.host_file(), bridgepath.HOST / "settings.py"
+            head = ("# Your Agent Deck bridge settings. Uncomment a line and change it; this "
+                    "file wins\n# over the defaults below. Restart Agent Deck afterwards "
+                    "(Quit, then open it again).\n# Mode and Session in the menu win over "
+                    "BACKEND and SESSION here.")
+        else:
+            path, defaults = userconfig.board_file(), bridgepath.DEVICE / "config.py"
+            head = ("# Your board settings. Uncomment a line and change it, then Board > "
+                    "Reinstall\n# agent-deck on the board. App updates keep this file.")
+        try:
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(userconfig.template(defaults, head))
+            autostart.open_path(path, edit=True)
+        except OSError as e:
+            self.notify("Could not open {}: {}".format(path, e))
 
     def restart(self):
         """Start a new copy once this one has let go of the lock and the port."""
@@ -300,8 +351,42 @@ class TrayApp:
         self.refresh()
 
     def open_guide(self):
+        import importlib.util
+
+        if importlib.util.find_spec("_tkinter") is None:  # Arch's python has no Tk by default
+            self.notify("The setup guide needs Tk (Arch: sudo pacman -S tk). In a terminal: "
+                        "agent-deck doctor")
+            return
         subprocess.Popen([sys.executable, "-m", "agent_deck_tray", "guide"],
                          start_new_session=True)
+
+    # -- firmware --
+    def flash_firmware(self, *_):
+        if self.busy:
+            return
+        threading.Thread(target=self._flash, name="flash", daemon=True).start()
+
+    def _flash(self):
+        def step(name):
+            self.busy = name
+            self._on_state(self.service.state())
+
+        try:
+            step("downloading MicroPython")
+            uf2 = firmware.download()
+            self.notify("Hold BOOTSEL on the Pico while you plug it in.")
+            firmware.flash(uf2, progress=step)
+            log.info("flashed %s", uf2.name)
+            self.busy = ""
+            self.notify("MicroPython is on the board. Installing the deck next.")
+            time.sleep(5)  # the board reboots into MicroPython and shows up on USB
+            self._install(wait_for_board=60)
+            return
+        except Exception as e:
+            log.error("flash failed: %s", e)
+            self.notify("Flash failed: {}".format(e))
+        self.busy = ""
+        self._on_state(self.service.state())
 
     # -- board install --
     def install_board(self, *_):
@@ -309,15 +394,20 @@ class TrayApp:
             return
         threading.Thread(target=self._install, name="install", daemon=True).start()
 
-    def _install(self):
+    def _install(self, wait_for_board=0):
         def step(name):
             self.busy = name
-            self.refresh()
+            self._on_state(self.service.state())
 
         try:
             step("staging files")
             v = board.stage(paths.stage_dir())
             port = self.state.get("port") or self.service.port or bridge.find_port()
+            deadline = time.monotonic() + wait_for_board
+            while not port and time.monotonic() < deadline:
+                step("waiting for the board on USB")
+                time.sleep(1)
+                port = bridge.find_port()
             step("pausing the bridge")
             if not self.service.pause(timeout=10):
                 raise board.InstallError("the bridge did not release the serial port")
@@ -330,7 +420,7 @@ class TrayApp:
         finally:
             self.busy = ""
             self.service.resume()
-            self.refresh()
+            self._on_state(self.service.state())
 
 
 def main():

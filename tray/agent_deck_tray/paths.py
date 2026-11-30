@@ -38,7 +38,8 @@ def status_file():
 
 
 def write_status(state):
-    keep = {k: state.get(k) for k in ("board", "port", "cmux", "hello")}
+    keep = {k: state.get(k) for k in ("board", "port", "cmux", "hello", "busy",
+                                         "connected_at")}
     tmp = status_file().with_suffix(".tmp")
     tmp.write_text(json.dumps(keep))
     tmp.replace(status_file())
@@ -65,3 +66,31 @@ def setup_logging():
     logging.basicConfig(stream=sys.stderr, level=logging.INFO,
                         format="%(asctime)s %(levelname)-7s %(message)s",
                         datefmt="%Y-%m-%d %H:%M:%S")
+
+
+# The setup guide (a separate process) asks the running app to do what needs the board's
+# serial port or the bridge: one small file, picked up within a second.
+REQUESTS = ("install_board", "flash")
+
+
+def request_file():
+    return state_dir() / "request.json"
+
+
+def send_request(action):
+    if action not in REQUESTS:
+        raise ValueError(action)
+    tmp = request_file().with_suffix(".tmp")
+    tmp.write_text(json.dumps({"action": action}))
+    tmp.replace(request_file())
+
+
+def take_request():
+    """The pending action, removing the request; None when there is none."""
+    try:
+        data = json.loads(request_file().read_text())
+        request_file().unlink()
+    except (OSError, ValueError):
+        return None
+    action = data.get("action") if isinstance(data, dict) else None
+    return action if action in REQUESTS else None

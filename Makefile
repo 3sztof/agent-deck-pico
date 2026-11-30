@@ -1,9 +1,13 @@
 SHELL := /bin/bash
 
+# Same pin and checksum as the app's Board > Flash firmware (tray/agent_deck_tray/firmware.py).
 FW_VERSION  ?= v1.29.0-2
+# pragma: allowlist nextline secret
+FW_SHA256   ?= fbe9ad381f4aeaa185c2dbdc9f5a96e2c568d0c971182d9e33988f34cae8fd81
+SHA256SUM   := $(or $(shell command -v sha256sum 2>/dev/null),shasum -a 256)
 FW_FILE     := pico2_w-$(FW_VERSION)-pimoroni-micropython.uf2
 FW_URL      := https://github.com/pimoroni/pimoroni-pico/releases/download/$(FW_VERSION)/$(FW_FILE)
-BOOT_VOLUME ?= /Volumes/RP2350
+BOOT_VOLUME ?= $(firstword $(wildcard /Volumes/RP2350 /run/media/$(USER)/RP2350 /media/$(USER)/RP2350) /Volumes/RP2350)
 FONTS_VER   ?= v1.1.1
 # Optional: PORT=/dev/cu.usbmodem101 (default: auto-detect first USB serial device)
 PORT        ?= auto
@@ -47,7 +51,9 @@ firmware: firmware/$(FW_FILE) ## Download Pimoroni MicroPython for Pico 2 W
 
 firmware/$(FW_FILE):
 	mkdir -p firmware
-	curl -fL -o $@ $(FW_URL)
+	curl -fL -o $@.part $(FW_URL)
+	@echo "$(FW_SHA256)  $@.part" | $(SHA256SUM) -c - || { rm -f $@.part; exit 1; }
+	mv $@.part $@
 
 flash: firmware ## Copy firmware to a Pico in BOOTSEL mode (hold BOOTSEL while plugging in)
 	@test -d $(BOOT_VOLUME) || { echo "$(BOOT_VOLUME) not mounted: hold BOOTSEL and plug in USB"; exit 1; }
@@ -96,7 +102,9 @@ demo: ## README screenshots + GIF (docs/demo/) from the board on made-up data (b
 	uv run --group dev python tools/demo.py
 
 tray-install: ## Install the menu bar app from this checkout (uv tool) and start it at login
-	uv tool install --force ./tray && agent-deck install
+	uv tool install --force ./tray
+	"$$(uv tool dir --bin)/agent-deck" install
+	@command -v agent-deck >/dev/null || echo "Add $$(uv tool dir --bin) to PATH for the agent-deck command: uv tool update-shell"
 
 # cmux integration (docs: docs/setup.md). `cmux hooks <agent> install` is idempotent.
 CMUX ?= $(or $(shell command -v cmux 2>/dev/null),/Applications/cmux.app/Contents/Resources/bin/cmux)
@@ -143,8 +151,8 @@ tui-check: ## cmux-tui: session socket, agents, hook providers and the deck's in
 	@$(CMUX) --session $(TUI_SESSION) server status | grep -E '^(status|socket) '
 	@$(CMUX) --session $(TUI_SESSION) agent list
 	@$(CMUX) --json agent hook status | python3 -c 'import json,sys; [print("%-10s %s" % (p["provider"], p["state"])) for p in json.load(sys.stdin).get("providers", []) if p["state"] != "absent"]' 2>/dev/null || true
-	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: make claude-hook"
-	@grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json* && echo "opencode   agent-deck plugin configured (approve + context)" || echo "opencode   agent-deck plugin missing: opencode/README.md"
+	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: agent-deck connect claude"
+	@{ test -f ~/.config/opencode/plugins/agent-deck/index.js || grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json*; } && echo "opencode   agent-deck plugin installed (approve + context)" || echo "opencode   agent-deck plugin missing: agent-deck connect opencode"
 	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
 
 # herdr (Linux, Omarchy's multiplexer): same agent-deck hook and plugin as cmux-tui.
@@ -155,11 +163,11 @@ herdr-check: ## herdr: session, agents, herdr's own integrations and the deck's
 	@herdr session list | awk -v s=$(HERDR_SESSION) 'NR==1 || $$1==s'
 	@herdr --session $(HERDR_SESSION) agent list | python3 -c 'import json,sys; [print("%-8s %-10s %s" % (a["pane_id"], a.get("agent") or "?", a["agent_status"])) for a in json.load(sys.stdin)["result"]["agents"]] or print("no agents")'
 	@herdr integration status | grep -E '^(claude|opencode|codex|pi|omp):' || true
-	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: make claude-hook"
-	@grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json* && echo "opencode   agent-deck plugin configured (approve + context)" || echo "opencode   agent-deck plugin missing: opencode/README.md"
+	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: agent-deck connect claude"
+	@{ test -f ~/.config/opencode/plugins/agent-deck/index.js || grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json*; } && echo "opencode   agent-deck plugin installed (approve + context)" || echo "opencode   agent-deck plugin missing: agent-deck connect opencode"
 	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
 
-claude-hook: ## Print the Claude Code hook block for ~/.claude/settings.json (cmux-tui / herdr approvals)
+claude-hook: ## Print a Claude Code hook block pointing at this checkout (the app: agent-deck connect claude)
 	@python3 -c 'import json,os; import shlex; c="python3 "+shlex.quote(os.path.abspath("host/agent_hook.py")); h=lambda t: [{"hooks":[{"type":"command","command":c,"timeout":t}]}]; print(json.dumps({"hooks":{"PermissionRequest":[dict(matcher="*",**h(120)[0])],"UserPromptSubmit":h(5),"PreToolUse":[dict(matcher="*",**h(5)[0])],"Stop":h(5)}},indent=2))'
 	@echo "Merge this into ~/.claude/settings.json (keep your other hooks), then restart Claude." >&2
 

@@ -681,7 +681,8 @@ class Service:
     the board (the port can only have one user) and shows state() in its menu.
 
     state(): {"board": "connected"|"waiting"|"paused", "port", "cmux": "ok"|<error>,
-    "snapshot": last snapshot sent or None, "hello": the board's last "hi" message}."""
+    "snapshot": last snapshot sent or None, "hello": the board's last "hi" message (None
+    until the deck says hi: a board without the deck never does), "connected_at"}."""
 
     def __init__(self, bridge, port=None, verbose=False, on_state=None):
         self.bridge = bridge
@@ -745,7 +746,7 @@ class Service:
                 continue
             self.idle.clear()
             log("connected", port)
-            self._publish(board="connected", port=port)
+            self._publish(board="connected", port=port, hello=None, connected_at=time.time())
             inbox = queue.Queue()
             rstop = threading.Event()
             threading.Thread(target=serial_reader, args=(ser, inbox, rstop), daemon=True).start()
@@ -820,9 +821,13 @@ class Service:
 BACKENDS = ("cmux-app", "cmux-tui", "herdr")
 
 
-def backend(env=None, platform=None):
+CMUX_APP = "/Applications/cmux.app"
+
+
+def backend(env=None, platform=None, cmux_app=None):
     """settings.BACKEND, else the multiplexer the bridge runs in, else on Linux herdr (when
-    its default socket exists) or cmux-tui, else cmux-app. See settings.py."""
+    its default socket exists) or cmux-tui, else on macOS the cmux app (herdr when the cmux
+    app isn't installed and herdr is). See settings.py."""
     if settings.BACKEND in BACKENDS:
         return settings.BACKEND
     import cmux_tui
@@ -838,6 +843,9 @@ def backend(env=None, platform=None):
             return "herdr"
         if cmux_tui.available(env):
             return "cmux-tui"
+    elif herdr.available(env) and not (os.path.exists(CMUX_APP) if cmux_app is None
+                                       else cmux_app):
+        return "herdr"
     return "cmux-app"
 
 

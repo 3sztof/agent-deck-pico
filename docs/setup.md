@@ -1,43 +1,49 @@
-# Setup
+# Setup details
 
-1. Flash the firmware once: hold BOOTSEL on the Pico while plugging it in, then `make firmware flash` (Pimoroni MicroPython v1.29.0-2 for the Pico 2 W). Install the host tools first with `make setup` (needs [uv](https://docs.astral.sh/uv/)).
-2. Put the deck on the board: `make deploy`
-3. Hook your agents into cmux, with the cmux app running: `make cmux-setup`. It runs `cmux hooks <agent> install --yes` for every agent on your PATH (it's safe to run again) and prints a table:
+The [README](../README.md#get-started) covers installing the app and its setup guide. This
+page explains what each step does, so you can check it or do it by hand. Working from a
+checkout with `make`: [Development](development.md#working-from-a-checkout).
 
-   | agent | on PATH | hooks | on the deck |
-   |---|---|---|---|
-   | claude | yes | wrapper | approve + status |
-   | opencode | yes | installed | approve + status |
-   | pi | yes | wrapper | status + context (no approvals) |
-   | codex | yes | installed | status + context (no approvals) |
-   | omp | yes | installed | status only (lifecycle hooks) |
+## The board
 
-   `make cmux-check` prints the table again without installing anything.
-4. **Restart any agent that was already running.** Agents load hooks at startup, so an OpenCode started before step 3 never reports to cmux.
-5. Run the bridge on the Mac. Either install the menu bar app (`make tray-install`, see [the menu bar app guide](../tray/README.md)), which runs it for you and starts at login, or run it in a terminal with `make deck` (Ctrl-C stops it). Don't run both: they compete for the board's port. The bridge finds the board by its USB vendor id; override it with `make deck PORT=/dev/cu.usbmodem101`.
+**Flash firmware** (the guide, or **Board > Flash firmware** in the menu, or `agent-deck flash`)
+downloads Pimoroni MicroPython `v1.29.0-2` for the Pico 2 W from Pimoroni's GitHub release and
+checks its SHA-256 before using it. It then waits up to two minutes for the board's `RP2350`
+drive. That drive appears when you hold **BOOTSEL** while plugging the board in: at
+`/Volumes/RP2350` on macOS, `/run/media/$USER/RP2350` or `/media/$USER/RP2350` on Linux. The
+app copies the file onto the drive and the board restarts into MicroPython. By hand: download
+the `.uf2` and drag it onto the drive.
 
-The bridge holds the serial port. Stop it (quit the menu bar app, or Ctrl-C `make deck`) before `make deploy`, `make shot` or `make repl`; the menu bar app's own board install pauses it for you.
+**Install the deck** (or **Board > Install / Update / Reinstall agent-deck on the board**, or
+`agent-deck board`) copies the deck's code, shipped inside the app, to the board. It pauses
+the app's own connection to the board, stops the running deck, copies the files and restarts
+the board. This takes about a minute, and the screen shows a still frame meanwhile. Your
+board settings (`~/.config/agent-deck/config.py`) go on with it.
+
+The app finds the board by its USB vendor id (2e8a). If the menu says "connected, no deck on
+it", the board runs MicroPython but not the deck: install it.
 
 ## cmux socket access
 
 cmux only lets programs talk to its control socket when its **Socket control mode** allows
-them (Settings > Automation). The default, **cmux processes only**, works for `make deck` run
-in a cmux terminal. Anything started outside cmux (a menu bar app, a LaunchAgent, a terminal
-in another app) needs **password** mode:
+them (Settings > Automation). The default, **cmux processes only**, covers programs started in
+a cmux terminal. The app starts at login, outside cmux, so it needs **password** mode. The
+setup guide walks you through it:
 
-1. Open cmux **Settings > Automation** (`cmux settings automation`).
+1. Open cmux **Settings > Automation** (the guide's button, or `cmux settings automation`).
 2. Set **Socket control mode** to **password** and type a new password into **Socket
    password**. Use one you don't use anywhere else; never paste it into a chat or a file in a
    repo.
-3. Store the same password for the bridge in the macOS Keychain. This prompts for it, so it
-   never lands in your shell history:
+3. Type the same password into the guide and press **Save**. The guide tries it against cmux
+   and only then stores it in the macOS Keychain (service `agent-deck`, account
+   `cmux-socket`). By hand, this prompts for it, so it never lands in your shell history:
 
    ```sh
    security add-generic-password -U -s agent-deck -a cmux-socket -w
    ```
 
-4. Check: `cmux socket-status --json` shows `"effective_mode" : "password"`, and the bridge
-   log shows snapshots, not `cmux socket password: ERROR: Invalid password`.
+4. Check: `cmux socket-status --json` shows `"effective_mode" : "password"`, and
+   `agent-deck doctor` shows the password step as ok.
 
 The bridge looks for the password in `$CMUX_SOCKET_PASSWORD`, then the file named by
 `$CMUX_SOCKET_PASSWORD_FILE`, then that Keychain item. It sends it as the first line of each
@@ -49,15 +55,23 @@ What the password protects: any program that knows it can do everything the `cmu
 including typing into terminals and answering agent requests. The deck itself still only
 sends allow-once, deny, plan-with-manual-edits, listed answers and "open tab".
 
-To go back: set Socket control mode to **cmux processes only**, and delete the Keychain item
-with `security delete-generic-password -s agent-deck -a cmux-socket`.
+To go back: set Socket control mode to **cmux processes only**, and press **Forget password**
+in the guide (or `security delete-generic-password -s agent-deck -a cmux-socket`).
 
-## Which agents work
+## cmux hooks
+
+cmux learns what each agent does from hooks the agent loads when it starts. **Install cmux
+hooks** in the guide (or `agent-deck connect cmux`) runs `cmux hooks setup --yes`, which
+installs them for every supported agent on your PATH; running it again is safe. Claude Code
+and Pi need nothing: cmux's wrappers add their hooks when you start them in a cmux terminal.
+Restart agents that were already running.
+
+## Which agents work with the cmux app
 
 | Agent, running on the Mac in a cmux terminal | Hooks come from | On the deck |
 |---|---|---|
 | Claude Code | cmux wrapper (Settings > Claude Code integration) | approve / deny, questions, plans, status |
-| OpenCode | `cmux hooks opencode install` (`~/.config/opencode/plugins/cmux/`) | approve / deny, questions, status; your prompt, the running tool and its reply with the optional [`opencode/`](../opencode/README.md) reporter |
+| OpenCode | `cmux hooks opencode install` (`~/.config/opencode/plugins/cmux/`) | approve / deny, questions, status; your prompt, the running tool and its reply with the agent-deck plugin (**Connect OpenCode**, [details](../opencode/README.md)) |
 | Gemini, Cursor, Copilot, Grok, Kiro, CodeBuddy, Factory, Qoder | `cmux hooks <agent> install` | approve / deny, status [INFERENCE: not tested here] |
 | Pi | cmux wrapper | status, your prompt, its reply; no approvals (cmux treats them as telemetry) |
 | Codex | `cmux hooks codex install` | same as Pi |
@@ -66,48 +80,46 @@ with `security delete-generic-password -s agent-deck -a cmux-socket`.
 
 To get a container session on the deck, run the agent itself on the Mac and keep builds and tests in the container. `cmux ssh` relays Claude Code's hooks from remote hosts (cmux docs); not tested with the deck.
 
-## Linux with herdr or cmux-tui
+## herdr and cmux-tui
 
-On Linux the bridge works with [herdr](https://herdr.dev) (Omarchy's agent multiplexer) or
-[cmux-tui](https://cmux.com), the terminal version of cmux. It uses the one it runs in;
-outside both it picks herdr when `~/.config/herdr/herdr.sock` exists (Omarchy starts the
-herdr server at login), else cmux-tui when `$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists. Set
-`BACKEND` in `host/settings.py` to force one, and `SESSION` for a named session (default:
-herdr's default session, cmux-tui's `main`). No socket password: both sockets are private to
-your user.
+The app works with [herdr](https://herdr.dev) (Omarchy's agent multiplexer, also on macOS) and
+cmux-tui (the terminal version of cmux, Linux). Neither has a password: their sockets are
+private to your user. Pick one with **Mode** in the menu, and a named session with **Mode >
+Session** (default: herdr's `default`, cmux-tui's `main`).
 
-1. **Serial port.** On Arch the board's `/dev/ttyACM*` belongs to group `uucp`. Add yourself
-   once and log in again: `sudo usermod -aG uucp $USER`.
-2. **Flash and deploy** as above. `make flash` copies to `BOOT_VOLUME`, which defaults to the
-   macOS path. Pass the mount point, for example `make flash BOOT_VOLUME=/run/media/$USER/RP2350`.
-3. **Approvals.** herdr and cmux-tui see when an agent waits for approval but can't answer
-   it, so the agents ask the bridge directly over `$XDG_RUNTIME_DIR/agent-deck/deck.sock`:
-   - Claude Code: `make claude-hook` prints a hooks block. Merge it into
-     `~/.claude/settings.json` and restart Claude. The same hook sends your prompt, the
-     running tool and Claude's last reply to the deck.
-   - OpenCode: load the [`opencode/`](../opencode/README.md) plugin. It answers permission
-     prompts and choice questions, and reports state and activity per pane.
+**Automatic** mode uses the multiplexer the app runs in. Outside one, on Linux it picks herdr
+when `~/.config/herdr/herdr.sock` exists (Omarchy starts the herdr server at login), else
+cmux-tui when `$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists. On macOS it picks the cmux app, or
+herdr when cmux isn't installed. Set the mode by hand when you use cmux-tui on a machine that
+also has herdr, or herdr on a Mac with cmux.
 
-   Whatever answers first wins. When you answer in the terminal, the request leaves the deck.
-   With no board connected, or after 110 s (Claude) / 120 s (OpenCode), the agent asks in its
-   terminal as usual.
-4. **Status on herdr.** herdr detects Claude, OpenCode, Codex and others by itself. Its own
+1. **Serial port (Linux).** The board's `/dev/ttyACM*` belongs to a group: `uucp` on Arch,
+   `dialout` on Debian and Ubuntu. Add yourself once and log in again:
+   `sudo usermod -aG uucp $USER`. The setup guide checks this.
+2. **Approvals.** herdr and cmux-tui see when an agent waits for approval but can't answer
+   it, so the agents ask the app directly over `$XDG_RUNTIME_DIR/agent-deck/deck.sock`
+   (`~/.local/state/agent-deck/run/deck.sock` without `XDG_RUNTIME_DIR`, as on macOS):
+   - **Connect Claude Code** (or `agent-deck connect claude`) copies the agent-deck hook into
+     the app's data folder and adds it to `~/.claude/settings.json`. Your other hooks and
+     settings stay, and a backup of the file is saved next to it first. The same hook sends
+     your prompt, the running tool and Claude's last reply to the deck. Restart Claude.
+   - **Connect OpenCode** (or `agent-deck connect opencode`) copies the agent-deck plugin to
+     `~/.config/opencode/plugins/agent-deck/`, which OpenCode loads by itself. It answers
+     permission prompts and choice questions, and reports state and activity per pane.
+     Restart OpenCode.
+
+   **Disconnect** in the guide (or `agent-deck disconnect claude|opencode`) removes exactly
+   what was added. App updates refresh the installed copies. Whatever answers first wins:
+   when you answer in the terminal, the request leaves the deck. With no board connected, or
+   after 110 s (Claude) / 120 s (OpenCode), the agent asks in its terminal as usual.
+3. **Status on herdr.** herdr detects Claude, OpenCode, Codex and others by itself. Its own
    integrations (`herdr integration install claude`, `... opencode`) make the status exact;
    they work next to the agent-deck hook and plugin.
-5. **Run the bridge**: `make deck`, or the tray app (`make tray-install`). The tray app needs
-   the system's `libayatana-appindicator` (Omarchy has it) and shows in the panel's tray. It
-   starts at login through `~/.config/autostart/` and appears in the app launcher. The setup
-   guide window also needs Tk (`sudo pacman -S tk`).
-   Pick the multiplexer in the tray's **Mode** menu: Automatic, herdr or cmux-tui (the app
-   restarts). From a terminal: `agent-deck mode herdr`, `agent-deck mode auto`. Automatic
-   prefers herdr; set the mode by hand if you run your agents in cmux-tui.
-6. `make herdr-check [HERDR_SESSION=name]` or `make tui-check [TUI_SESSION=name]` shows the
-   session, its agents and whether the agent-deck hook and plugin are set up.
 
 | Agent, in a herdr pane or cmux-tui terminal | On the deck |
 |---|---|
-| Claude Code (with `make claude-hook`) | approve / deny, questions, plans, status, context |
-| OpenCode (with the `opencode/` plugin) | approve / deny, choice questions, status, context |
+| Claude Code (connected) | approve / deny, questions, plans, status, context |
+| OpenCode (connected) | approve / deny, choice questions, status, context |
 | Codex, Pi, omp, others the multiplexer knows | status only (working, needs you, your turn) |
 
 Without the agent-deck hook or plugin, an agent still shows its status, and "needs you"
@@ -126,7 +138,7 @@ you look at the pane in herdr.
 | Model name | yes | yes | yes |
 | "open" button (X) | selects the tab and raises the cmux window | switches the herdr window to the pane | hidden: cmux-tui can't switch an attached window |
 | "your turn" clears when | you look at the tab in cmux | you look at the pane in herdr | you read the tab's notification in cmux-tui |
-| Setup | socket password (setup guide) | none | none |
+| Setup | socket password, cmux hooks | Connect Claude Code / OpenCode | same as herdr |
 
 The cmux-tui gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves an
 attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). So on cmux-tui the

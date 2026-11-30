@@ -1,48 +1,87 @@
 """Setup guide window (`agent-deck guide`, also from the menu). A separate process: on macOS
 Tk and the menu bar icon both need the main thread.
 
-Steps, each with a live check (setup_checks.py):
-1. cmux is installed.
-2. cmux's socket is in password mode (Settings > Automation).
-3. Agent Deck has the same password (saved in the Keychain from a hidden field here).
-4. The board is connected and runs the current deck (state written by the running app).
+Steps, each with a live check (setup_checks.py) and, where the app can fix it, a button:
 
+cmux app: cmux is installed; its socket is in password mode; Agent Deck has the same password
+(saved in the Keychain from a hidden field here); your agents have cmux's hooks.
+herdr / cmux-tui: the multiplexer runs; (Linux) the serial port is yours; the deck can answer
+Claude Code and OpenCode (the agent-deck hook and plugin).
+Both: the board runs the current deck (Flash firmware / Install the deck).
+
+Board actions need the serial port, which the running app holds: the guide asks the app to do
+them (paths.send_request) and shows its progress from the status file.
 The password field is cleared after saving; the password is never shown or logged.
 """
 
 import subprocess
 import sys
-import tkinter as tk
-from tkinter import ttk
 
-from agent_deck_tray import board, keychain, paths, setup_checks
+from agent_deck_tray import board, instance, integrations, keychain, paths, setup_checks
 
 INTRO = ("Agent Deck runs the bridge between cmux and the board. cmux only lets programs "
          "started outside it use its control socket in password mode, so the first two steps "
          "set that up. You set the password in cmux; Agent Deck keeps a copy in your macOS "
          "Keychain. Any program that knows it can control cmux, so pick a new one.")
-INTRO_TUI = ("Agent Deck runs the bridge between your terminal multiplexer (herdr or "
-             "cmux-tui) and the board. Its socket is private to your user, so there is no "
-             "password to set up.")
+INTRO_TUI = ("Agent Deck runs the bridge between {} and the board. Its socket is private to "
+             "your user, so there is no password to set up. The deck sees every agent's "
+             "status; to answer Claude Code and OpenCode from the deck, connect them below.")
+BUTTONS = {"flash": "Flash firmware", "install_board": "Install the deck",
+           "cmux_hooks": "Install cmux hooks", "install_claude": "Connect Claude Code",
+           "remove_claude": "Disconnect", "install_opencode": "Connect OpenCode",
+           "remove_opencode": "Disconnect"}
 MAC = sys.platform == "darwin"
 REVERT = ("To undo: set Socket control mode back to 'cmux processes only' in cmux, and press "
           "'Forget password' here.")
 
 
+def checks(version=None):
+    """The guide's steps for the backend in use, as setup_checks.Check results."""
+    from agent_deck_tray import mode
+
+    version = version or board.version()
+    backend = mode.apply()
+    st = paths.read_status()
+    if not instance.running_pid():
+        last = [setup_checks.Check(False, "Agent Deck is running", "The app isn't running, so "
+                                   "nothing talks to the board.",
+                                   "Start it from your app launcher, or `agent-deck start`.")]
+    elif st.get("busy"):
+        last = [setup_checks.Check(False, "The board runs the current deck",
+                                   "Working: {}...".format(st["busy"]))]
+    else:
+        last = [setup_checks.board(st, version)]
+    if backend != "cmux-app":
+        first = [setup_checks.multiplexer_running()]
+        if not MAC:
+            first.append(setup_checks.serial_access())
+        return first + [setup_checks.claude_hook(), setup_checks.opencode_plugin()] + last
+    return [setup_checks.cmux_installed(), setup_checks.socket_mode(),
+            setup_checks.password_works(), setup_checks.cmux_hooks()] + last
+
+
 class Guide:
     def __init__(self):
+        import tkinter as tk
+        from tkinter import ttk
+
+        from agent_deck_tray import mode
+
+        self.ttk = ttk
         self.root = tk.Tk()
         self.root.title("Agent Deck setup")
-        self.root.geometry("620x560")
+        self.root.geometry("640x640")
         self.version = board.version()
+        self.backend = mode.apply()
+        self.cmux_app = self.backend == "cmux-app"
         frame = ttk.Frame(self.root, padding=16)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Agent Deck setup", font=("", 18, "bold")).pack(anchor="w")
-        ttk.Label(frame, text=INTRO if MAC else INTRO_TUI, wraplength=580,
-                  justify="left").pack(anchor="w", pady=(6, 12))
+        ttk.Label(frame, text=INTRO if self.cmux_app else INTRO_TUI.format(self.backend),
+                  wraplength=600, justify="left").pack(anchor="w", pady=(6, 12))
         self.rows = ttk.Frame(frame)
         self.rows.pack(fill="x")
-        if MAC:
+        if self.cmux_app:
             pw = ttk.LabelFrame(frame, text="Socket password (same as in cmux)", padding=10)
             pw.pack(fill="x", pady=12)
             self.entry = ttk.Entry(pw, show="\u2022", width=32)
@@ -51,15 +90,15 @@ class Guide:
             ttk.Button(pw, text="Save", command=self.save).pack(side="left", padx=6)
             ttk.Button(pw, text="Forget password", command=self.forget).pack(side="left")
         buttons = ttk.Frame(frame)
-        buttons.pack(fill="x", pady=(0 if MAC else 12, 0))
-        if MAC:
+        buttons.pack(fill="x", pady=(0 if self.cmux_app else 12, 0))
+        if self.cmux_app:
             ttk.Button(buttons, text="Open cmux Settings > Automation",
                        command=self.open_settings).pack(side="left")
         ttk.Button(buttons, text="Check again", command=self.check).pack(side="left", padx=6)
         ttk.Button(buttons, text="Close", command=self.root.destroy).pack(side="right")
-        self.note = ttk.Label(frame, text="", wraplength=580, justify="left")
+        self.note = ttk.Label(frame, text="", wraplength=600, justify="left")
         self.note.pack(anchor="w", pady=(10, 0))
-        ttk.Label(frame, text=REVERT if MAC else "", wraplength=580, justify="left",
+        ttk.Label(frame, text=REVERT if self.cmux_app else "", wraplength=600, justify="left",
                   foreground="gray").pack(anchor="w", side="bottom")
         self.check()
         self.root.after(3000, self._tick)
@@ -68,35 +107,30 @@ class Guide:
         self.check(quiet=True)
         self.root.after(3000, self._tick)
 
-    def checks(self):
-        if not MAC:
-            return [setup_checks.multiplexer_running(), setup_checks.serial_access(),
-                    setup_checks.board(paths.read_status(), self.version)]
-        return [setup_checks.cmux_installed(), setup_checks.socket_mode(),
-                setup_checks.password_works(),
-                setup_checks.board(paths.read_status(), self.version)]
-
     def check(self, quiet=False):
+        ttk = self.ttk
         for w in self.rows.winfo_children():
             w.destroy()
-        results = self.checks()
+        results = checks(self.version)
         for i, c in enumerate(results, 1):
             row = ttk.Frame(self.rows)
             row.pack(fill="x", pady=4)
-            mark = "\u2713" if c.ok else "\u2717"
-            ttk.Label(row, text=mark, width=2,
+            ttk.Label(row, text="\u2713" if c.ok else "\u2717", width=2,
                       foreground="#2e9e5b" if c.ok else "#d64545",
                       font=("", 16, "bold")).pack(side="left", anchor="n")
+            if c.action in BUTTONS and (not c.ok or c.action.startswith("remove_")):
+                ttk.Button(row, text=BUTTONS[c.action],
+                           command=lambda a=c.action: self.act(a)).pack(side="right", anchor="n")
             body = ttk.Frame(row)
             body.pack(side="left", fill="x", expand=True)
             ttk.Label(body, text="{}. {}".format(i, c.title), font=("", 13, "bold")).pack(
                 anchor="w")
             text = c.detail + ("\n" + c.fix if c.fix and not c.ok else "")
             if text.strip():
-                ttk.Label(body, text=text.strip(), wraplength=540, justify="left").pack(
+                ttk.Label(body, text=text.strip(), wraplength=440, justify="left").pack(
                     anchor="w")
         if not quiet and all(c.ok for c in results):
-            self.note.config(text="All set. The menu bar icon's dot shows your agents' state.")
+            self.note.config(text="All set. The icon's dot shows your agents' state.")
 
     def save(self):
         pw = self.entry.get()
@@ -117,6 +151,40 @@ class Guide:
                               "few seconds).")
         self.check(quiet=True)
 
+    def act(self, action):
+        """A check's button. Board actions go to the running app (it holds the port)."""
+        try:
+            if action in paths.REQUESTS:
+                paths.send_request(action)
+                note = ("Hold BOOTSEL on the Pico while you plug it in; the app flashes it "
+                        "as soon as the RP2350 drive appears." if action == "flash" else
+                        "Installing the deck (about a minute); the board shows a still "
+                        "frame meanwhile.")
+            elif action == "cmux_hooks":
+                ok, out = integrations.install_cmux_hooks(setup_checks.CMUX_CLI)
+                note = ("cmux hooks installed. Restart agents that were already running."
+                        if ok else "cmux could not install the hooks: {}".format(out))
+            elif action == "install_claude":
+                p = integrations.install_claude()
+                note = "Added the agent-deck hook to {} (backup next to it). Restart " \
+                       "Claude Code.".format(p)
+            elif action == "remove_claude":
+                integrations.remove_claude()
+                note = "Removed the agent-deck hook from {}.".format(
+                    integrations.claude_settings())
+            elif action == "install_opencode":
+                p = integrations.install_opencode()
+                note = "Installed the plugin in {}. Restart OpenCode.".format(p)
+            elif action == "remove_opencode":
+                integrations.remove_opencode()
+                note = "Removed the agent-deck plugin. Restart OpenCode."
+            else:
+                return
+        except (OSError, ValueError) as e:
+            note = "That didn't work: {}".format(e)
+        self.note.config(text=note)
+        self.check(quiet=True)
+
     def forget(self):
         keychain.delete()
         self.note.config(text="Removed the password from the Keychain.")
@@ -133,8 +201,5 @@ class Guide:
 
 
 def main():
-    from agent_deck_tray import mode
-
-    mode.apply()
     Guide().run()
     return 0

@@ -1,68 +1,62 @@
 # Agent Deck menu bar app
 
 A macOS menu bar app, or a tray icon on Linux, that runs the bridge between your multiplexer
-(the cmux app; herdr or cmux-tui on Linux) and the board for you, so you don't need a terminal
-with `make deck` open. It also shows your agents in the menu, opens their tabs
-in cmux, and puts the deck's code on the board.
+(the cmux app, herdr or cmux-tui) and the board. It shows your agents in the menu, opens
+their tabs, flashes and updates the board, connects your agents, and keeps your settings.
 
 ## Install
 
-From a checkout of this repo, with [uv](https://docs.astral.sh/uv/) installed:
-
 ```sh
-make tray-install
+uv tool install git+https://github.com/3sztof/agent-deck-pico#subdirectory=tray
+~/.local/bin/agent-deck install
 ```
 
-That runs `uv tool install --force ./tray` (the `agent-deck` and `agent-deck-tray` commands go
-to `~/.local/bin`) and `agent-deck install`, which adds `~/Applications/Agent Deck.app`
-(Spotlight finds it), starts the app at login and starts it now. The package bundles the
-bridge (`host/`), the deck's code (`device/`) and `lib/`, so it doesn't need the checkout to
-run.
+`uv tool install` puts the `agent-deck` and `agent-deck-tray` commands in `~/.local/bin`
+(`uv tool update-shell` adds that to your PATH). `agent-deck install` adds the app to your apps
+(`~/Applications/Agent Deck.app` on macOS, Spotlight finds it; a launcher entry in
+`~/.local/share/applications` on Linux), starts it at login and starts it now. The package
+bundles the bridge (`host/`), the deck's code (`device/`, `lib/`) and the OpenCode plugin, so
+it doesn't need a checkout. From a checkout, `make tray-install` does the same.
 
-Don't run `make deck` at the same time: only one program can use the board's port.
+Only one program can use the board's port: don't run `make deck` while the app runs.
 
-## On Linux
+On Linux the icon uses the panel's StatusNotifierItem tray (Omarchy, Waybar, KDE) and needs
+the system's `libayatana-appindicator`; the setup guide window needs Tk (Arch: `sudo pacman -S
+libayatana-appindicator tk`). You need access to the board's serial port (Arch: group `uucp`,
+see [docs/setup.md](../docs/setup.md#herdr-and-cmux-tui)).
 
-`make tray-install` adds a launcher entry (`~/.local/share/applications`) and an autostart
-entry (`~/.config/autostart`). The icon uses the panel's StatusNotifierItem tray (Omarchy,
-Waybar, KDE) and needs the system's `libayatana-appindicator`. There is no socket password:
-herdr's and cmux-tui's sockets are private to your user. You need access to the board's serial
-port (Arch: group `uucp`, see [docs/setup.md](../docs/setup.md#linux-with-herdr-or-cmux-tui)).
+## The setup guide
 
-## First run: cmux socket access
+The guide opens on the first start, when cmux refuses the app's password, and from
+**Settings > Setup guide**. It checks each step every few seconds. A step the app can fix has
+a button:
 
-cmux only lets programs it didn't start use its control socket in **password** mode. The app
-isn't started by cmux, so it needs that mode and the same password. If cmux refuses it, the
-**Setup guide** opens by itself; you can also open it from the menu. It checks each step live:
+| Mode | Steps |
+|---|---|
+| cmux app | cmux is installed; its socket is in password mode (button: open cmux's settings); Agent Deck has the password (type it, **Save**); your agents report to cmux (**Install cmux hooks**) |
+| herdr, cmux-tui | the multiplexer runs; the serial port is yours (Linux); the deck can answer Claude Code (**Connect Claude Code**) and OpenCode (**Connect OpenCode**) |
+| all | the board runs the current deck (**Flash firmware** for a new board, **Install the deck**) |
 
-1. **cmux is installed.**
-2. **cmux's socket is in password mode.** The button opens cmux **Settings > Automation**: set
-   **Socket control mode** to **password** and type a new password into **Socket password**.
-   Use one you don't use anywhere else.
-3. **Agent Deck has the socket password.** Type the same password into the guide's field and
-   press **Save**. The guide tries it against cmux first and only then stores it in your macOS
-   Keychain (service `agent-deck`, account `cmux-socket`). It is never shown or logged.
-4. **The board runs the current deck.** Plug the board in; if the version differs, use
-   **Board > Update agent-deck on the board** in the menu.
+What each button changes: [docs/setup.md](../docs/setup.md). The board buttons hand the job to
+the running app, which holds the board's port, and the guide shows its progress.
+`agent-deck doctor` prints the same checks in a terminal.
 
-Any program that knows the socket password can do what the `cmux` CLI can, including typing
-into terminals and answering agent requests. The deck itself only ever sends allow-once,
-deny, plan-with-manual-edits, listed answers and "open tab". cmux's own CLI and your agents'
-hooks keep working in password mode.
-
-To undo: set Socket control mode back to **cmux processes only** in cmux and press **Forget
-password** in the guide.
+The cmux socket password: any program that knows it can do what the `cmux` CLI can,
+including typing into terminals and answering agent requests. The deck itself only ever sends
+allow-once, deny, plan-with-manual-edits, listed answers and "open tab". cmux's own CLI and
+your agents' hooks keep working in password mode. To undo: set Socket control mode back to
+**cmux processes only** in cmux and press **Forget password** in the guide.
 
 ## The menu
 
 | Section | What's in it |
 |---|---|
 | Summary | "1 needs you, 2 working", or the problem (no board, cmux refused the password) |
-| One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab in cmux |
-| Only when needed | **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
-| **Board** | connection, the code version on the board, Update / Reinstall agent-deck on the board |
-| **Mode** | which multiplexer: Automatic (shows what it picked), herdr, cmux-tui; cmux app on macOS. Choosing one restarts the app |
-| **Settings** | Setup guide, Start at login, Check for updates, Open log, the app's version |
+| One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab (greyed out on cmux-tui, which can't switch an attached window) |
+| Only when needed | **Install agent-deck on the board** for a board without the deck; **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
+| **Board** | connection, the code version on the board, Install / Update / Reinstall agent-deck on the board, Flash firmware (new board) |
+| **Mode** | which multiplexer: Automatic (shows what it picked), herdr, cmux-tui; cmux app on macOS. With herdr or cmux-tui chosen: **Session**, the live sessions. Choosing one restarts the app |
+| **Settings** | Setup guide, Edit bridge settings, Edit board settings, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
 
 <p align="center"><img src="../docs/demo/menubar-icons.png" width="600" alt="The menu bar
@@ -72,10 +66,20 @@ working, no dot all quiet; a dimmed, hollow deck with a slash means no board"></
 The icon is the deck. Its dot has the colour of the deck's LED, most urgent first. Without a
 board the deck is drawn dimmed and hollow; the dot still shows your agents.
 
-**Update / Reinstall agent-deck on the board** does what `make deploy` does: it pauses the
-bridge, stops the deck, copies the files shipped with the app, restarts the board and resumes
-the bridge (about a minute; the deck shows a still frame meanwhile). The deck reports its
-code version, so the top-level update line appears only when the app ships different code.
+**Install / Update / Reinstall agent-deck on the board** does what `make deploy` does: it
+pauses the bridge, stops the deck, copies the files shipped with the app plus your board
+settings, restarts the board and resumes the bridge (about a minute; the deck shows a still
+frame meanwhile). The deck reports its code version, so the top-level update line appears
+only when the app ships different code. Your board settings don't count as code: after
+changing them, use **Reinstall**.
+
+**Flash firmware (new board)** downloads the pinned Pimoroni MicroPython, checks its SHA-256,
+waits for the `RP2350` drive (hold BOOTSEL while plugging the board in), copies it and then
+installs the deck.
+
+**Edit bridge settings** and **Edit board settings** open `~/.config/agent-deck/settings.py` and
+`config.py` in your text editor, creating them with every option commented out
+([Configuration](../docs/configuration.md)).
 
 ## Updating the app
 
@@ -84,7 +88,8 @@ The app looks for a newer release of
 first time a minute after start; **Settings > Check for updates** asks right away). Only the
 GitHub API is contacted, and nothing installs until you choose **Update Agent Deck to
 x.y.z**: that opens Terminal, runs `uv tool install --force` for that release tag and
-restarts the app. While the repo is private the check uses your `gh` login; without one it
+restarts the app. Your settings, the Claude hook and the OpenCode plugin stay; the app
+refreshes the installed hook and plugin to the new version when it starts. While the repo is private the check uses your `gh` login; without one it
 finds nothing.
 
 Releases come from the release workflow (`.github/workflows/release.yml`): a tag
@@ -96,18 +101,25 @@ How to cut one: [docs/development.md](../docs/development.md#ci-and-releases).
 ## Commands
 
 ```sh
-agent-deck status      # running?, board, board version, cmux state, mode, log path
-agent-deck mode        # the multiplexer in use; `agent-deck mode herdr|cmux-tui|cmux-app|auto` sets it
-agent-deck start       # start in the background (does nothing if it runs)
+agent-deck status        # running?, board, board version, cmux state, mode, settings files, log
+agent-deck doctor        # the setup guide's checks as text
+agent-deck mode          # the multiplexer in use
+agent-deck mode herdr --session work   # set it: auto | herdr | cmux-tui | cmux-app
+agent-deck connect claude|opencode|cmux   # what the guide's Connect / Install hooks buttons do
+agent-deck disconnect claude|opencode
+agent-deck flash         # MicroPython on a new board (BOOTSEL), then the app installs the deck
+agent-deck board         # ask the running app to install the deck on the board
+agent-deck start         # start in the background (does nothing if it runs)
 agent-deck stop
-agent-deck guide       # the setup guide
-agent-deck install     # ~/Applications bundle + start at login, then start
-agent-deck uninstall   # remove those (the Keychain password stays: see above)
+agent-deck guide         # the setup guide
+agent-deck install       # app entry + start at login, then start
+agent-deck uninstall     # remove those, the Claude hook and the OpenCode plugin it added
 ```
 
 Log: `~/Library/Application Support/agent-deck/agent-deck.log` on macOS,
 `~/.local/state/agent-deck/agent-deck.log` on Linux (also **Open log** in the menu). To remove the app completely: `agent-deck uninstall`, then `uv tool uninstall
-agent-deck-tray`.
+agent-deck-tray`. Your settings in `~/.config/agent-deck/` and the Keychain password stay
+(the guide's **Forget password** removes the password).
 
 ## Development
 
@@ -116,8 +128,9 @@ cd tray && uv run --group dev pytest -q     # or `make test-tray` from the repo 
 uv run agent-deck tray                      # run in the foreground from the checkout
 ```
 
-`status.py`, `setup_checks.py`, `board.py`, `autostart.py` and `instance.py` have no UI imports
-and are tested on their own; `tray.py` (pystray, main thread) and `guide.py` (Tk, a separate
+`status.py`, `setup_checks.py`, `board.py`, `firmware.py`, `integrations.py`, `autostart.py` and
+`instance.py` have no UI imports and are tested on their own; `tray.py` (pystray, main thread) and `guide.py` (Tk, a separate
 process: on macOS both need the main thread) only display them. `hatch_build.py` bundles
-`../host`, `../device` and `../lib` into the wheel without tests, and into the sdist as
-`host/`, `device/` and `lib/`, so a wheel built from the sdist has the same files.
+`../host`, `../device`, `../lib` and `../opencode` into the wheel without tests, and into the
+sdist as `host/`, `device/`, `lib/` and `opencode/`, so a wheel built from the sdist has the
+same files.

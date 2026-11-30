@@ -20,6 +20,7 @@ class Check:
     title: str
     detail: str = ""
     fix: str = ""
+    action: str = ""  # a button in the setup guide that fixes it (guide.ACTIONS)
 
 
 def _run(args, timeout=10):
@@ -102,7 +103,7 @@ def tui_running(path=None, connect=None):
     except (OSError, RuntimeError, ValueError, KeyError, IndexError) as e:
         return Check(False, title, "{}: {}".format(path, e),
                      "Start cmux (`cmux`, or `cmux server start --session main`). For another "
-                     "session set SESSION in host/settings.py.")
+                     "session choose it in the menu: Mode > Session.")
     return Check(True, title, path)
 
 
@@ -117,7 +118,7 @@ def herdr_running(path=None, connect=None):
     except (OSError, RuntimeError, ValueError) as e:
         return Check(False, title, "{}: {}".format(path, e),
                      "Start herdr (`herdr`; Omarchy starts its server at login). For another "
-                     "session set SESSION in host/settings.py.")
+                     "session choose it in the menu: Mode > Session.")
     return Check(True, title, path)
 
 
@@ -158,16 +159,83 @@ def serial_access(ports=None, access=os.access):
 
 
 def board(state, version):
+    from agent_deck_tray import status
+
     title = "The board runs the current deck"
     if state.get("board") == "paused":
         return Check(False, title, "Updating the board now.", "")
     if state.get("board") != "connected":
         return Check(False, title, "No board found.",
-                     "Plug the Pico into USB. A brand-new board needs the Pimoroni "
-                     "MicroPython firmware first: see the repo README, 'Flash the firmware'.")
+                     "Plug the Pico into USB. A brand-new board needs MicroPython first: "
+                     "press Flash firmware (or Board > Flash firmware in the menu).",
+                     action="flash")
     hello = state.get("hello") or {}
+    if not hello and not status.no_deck(state):
+        return Check(False, title, "Connected; waiting for the deck to answer.")
     if hello.get("v") == version:
         return Check(True, title, "Version {}.".format(version))
+    if not hello:
+        return Check(False, title, "The board runs no deck yet (or a stopped one).",
+                     "Press Install the deck (or Board > Install agent-deck on the board in "
+                     "the menu).", action="install_board")
     return Check(False, title, "The board has {}, this app ships {}.".format(
-        hello.get("v") or "an older deck", version),
-        "Choose 'Install agent-deck on the board' in the menu.")
+        hello.get("v"), version),
+        "Press Install the deck (or Board > Update agent-deck on the board in the menu).",
+        action="install_board")
+
+
+def cmux_hooks(found=None):
+    """cmux app: agents on PATH have cmux's hooks (Claude Code and Pi get them from cmux's
+    wrappers, nothing to install)."""
+    from agent_deck_tray import integrations
+
+    title = "Your agents report to cmux"
+    found = integrations.cmux_hooks() if found is None else found
+    missing = [a for a, ok in found if not ok]
+    if not missing:
+        names = ", ".join(a for a, _ in found)
+        return Check(True, title, "Hooks installed: {}. Claude Code and Pi need none.".format(
+            names) if names else "Claude Code and Pi need no hooks; no other agents found.")
+    return Check(False, title, "No cmux hooks yet for: {}.".format(", ".join(missing)),
+                 "Press Install cmux hooks, then restart those agents (they load hooks at "
+                 "start).", action="cmux_hooks")
+
+
+def claude_hook(installed=None, on_path=None):
+    """herdr / cmux-tui: the agent-deck hook lets the deck answer Claude Code."""
+    from agent_deck_tray import integrations
+
+    title = "The deck can answer Claude Code"
+    installed = integrations.claude_installed() if installed is None else installed
+    if installed:
+        return Check(True, title, "agent-deck hook in {}.".format(
+            integrations.claude_settings()), action="remove_claude")
+    on_path = bool(integrations.which("claude")) if on_path is None else on_path
+    if not on_path:
+        return Check(True, title, "Claude Code not found: nothing to do.")
+    return Check(False, title, "Claude Code shows its status, but requests are answered in "
+                 "the terminal.", "Press Connect Claude Code, then restart Claude. Your "
+                 "settings.json is backed up first.", action="install_claude")
+
+
+def opencode_plugin(installed=None, on_path=None, elsewhere=None):
+    """herdr / cmux-tui: the agent-deck plugin lets the deck answer OpenCode."""
+    from agent_deck_tray import integrations
+
+    title = "The deck can answer OpenCode"
+    installed = integrations.opencode_installed() if installed is None else installed
+    elsewhere = integrations.opencode_also_configured() if elsewhere is None else elsewhere
+    if installed and elsewhere:
+        return Check(False, title, "The plugin is loaded twice: from {} and from {}.".format(
+            integrations.opencode_plugin_dir(), ", ".join(elsewhere)),
+            "Remove the agent-deck entry from opencode.json's plugins.")
+    if installed or elsewhere:
+        return Check(True, title, "agent-deck plugin in {}.".format(
+            integrations.opencode_plugin_dir() if installed else ", ".join(elsewhere)),
+            action="remove_opencode" if installed else "")
+    on_path = bool(integrations.which("opencode")) if on_path is None else on_path
+    if not on_path:
+        return Check(True, title, "OpenCode not found: nothing to do.")
+    return Check(False, title, "OpenCode shows its status, but requests are answered in "
+                 "the terminal.", "Press Connect OpenCode, then restart OpenCode.",
+                 action="install_opencode")

@@ -44,15 +44,33 @@ def version(lib, device):
     return h.hexdigest()[:12]
 
 
-def stage(lib, device, out):
-    """Copy the board's files into out/ (emptied first) and write deck_version.py."""
+def stage(lib, device, out, overrides=None):
+    """Copy the board's files into out/ (emptied first) and write deck_version.py.
+
+    overrides: your board settings (default: ~/.config/agent-deck/config.py when it exists),
+    appended to the staged config.py so your values win over the defaults. It must be valid
+    Python; a broken file raises ValueError before anything is copied to the board."""
     out = pathlib.Path(out)
+    if overrides is None:
+        import userconfig
+
+        overrides = userconfig.board_file()
+    overrides = pathlib.Path(overrides) if overrides else None
+    extra = overrides.read_text() if overrides and overrides.is_file() else ""
+    if extra:
+        try:
+            compile(extra, str(overrides), "exec")
+        except SyntaxError as e:
+            raise ValueError("{} line {}: {}".format(overrides, e.lineno, e.msg)) from e
     if out.exists():
         shutil.rmtree(out)
     for rel, path in files(lib, device):
         dest = out / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, dest)
+    if extra:
+        with open(out / "config.py", "a") as f:
+            f.write("\n# ---- yours: {} ----\n{}\n".format(overrides.name, extra))
     v = version(lib, device)
     (out / "deck_version.py").write_text('VERSION = "{}"\n'.format(v))
     return v

@@ -1,8 +1,14 @@
-"""Tests never read the developer's real cmux socket password (Keychain, environment)."""
+"""Tests never read the developer's real cmux socket password (Keychain, environment) or
+their own settings (~/.config/agent-deck)."""
 
-import pytest
+import os
+import tempfile
 
-import bridge
+os.environ["AGENT_DECK_CONFIG_DIR"] = tempfile.mkdtemp(prefix="agent-deck-test-config-")
+
+import pytest  # noqa: E402
+
+import bridge  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

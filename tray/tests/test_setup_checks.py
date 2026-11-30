@@ -36,7 +36,7 @@ def test_board_check_compares_versions():
     st = {"board": "connected", "hello": {"v": "abc"}}
     assert sc.board(st, "abc").ok
     r = sc.board({"board": "connected", "hello": {"v": "old"}}, "abc")
-    assert not r.ok and "Install" in r.fix
+    assert not r.ok and "Install" in r.fix and r.action == "install_board"
     r = sc.board({"board": "waiting", "hello": None}, "abc")
     assert not r.ok and "USB" in r.fix
 
@@ -72,3 +72,42 @@ def test_pico_ports_only_raspberry_pi_vendor(tmp_path):
         (tmp_path / name).mkdir()
         (tmp_path / name / "device").symlink_to(dev / "tty")
     assert sc.pico_ports(str(tmp_path)) == ["/dev/ttyACM0"]
+
+
+def test_board_without_a_deck_offers_install():
+    import time
+
+    st = {"board": "connected", "hello": None, "connected_at": time.time() - 30}
+    r = sc.board(st, "abc")
+    assert not r.ok and r.action == "install_board"
+    r = sc.board(dict(st, connected_at=time.time()), "abc")
+    assert not r.ok and not r.action, "give the deck a few seconds to say hi"
+    assert sc.board({"board": "waiting"}, "abc").action == "flash"
+
+
+def test_agent_integration_checks():
+    assert sc.claude_hook(installed=True).ok
+    r = sc.claude_hook(installed=False, on_path=True)
+    assert not r.ok and r.action == "install_claude"
+    assert sc.claude_hook(installed=False, on_path=False).ok
+    r = sc.opencode_plugin(installed=False, on_path=True, elsewhere=[])
+    assert not r.ok and r.action == "install_opencode"
+    assert sc.opencode_plugin(installed=False, on_path=True, elsewhere=["/x/opencode.json"]).ok
+    r = sc.opencode_plugin(installed=True, on_path=True, elsewhere=["/x/opencode.json"])
+    assert not r.ok and "twice" in r.detail
+    r = sc.cmux_hooks(found=[("codex", False), ("opencode", True)])
+    assert not r.ok and "codex" in r.detail and r.action == "cmux_hooks"
+    assert sc.cmux_hooks(found=[("opencode", True)]).ok
+
+
+def test_guide_requests_round_trip(tmp_path, monkeypatch):
+    import pytest
+
+    from agent_deck_tray import paths
+
+    monkeypatch.setattr(paths, "state_dir", lambda: tmp_path)
+    assert paths.take_request() is None
+    paths.send_request("flash")
+    assert paths.take_request() == "flash" and paths.take_request() is None
+    with pytest.raises(ValueError):
+        paths.send_request("rm")

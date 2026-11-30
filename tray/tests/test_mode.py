@@ -48,3 +48,37 @@ def test_cli_mode(capsys, monkeypatch):
     assert cli.cmd_mode(type("A", (), {"mode": "herdr"})()) == 0
     assert "herdr" in capsys.readouterr().out and mode.saved() == "herdr"
     assert cli.cmd_mode(type("A", (), {"mode": "nope"})()) == 2
+
+
+def test_session_is_saved_for_herdr_and_cmux_tui_only(monkeypatch):
+    monkeypatch.setattr(settings, "SESSION", None)
+    mode.save("herdr", "work")
+    assert mode.saved_session() == "work"
+    assert mode.apply() == "herdr" and settings.SESSION == "work"
+    assert mode.describe() == "herdr, session work"
+    mode.save("auto", "work")
+    assert mode.saved_session() is None
+
+
+def test_bad_session_names_are_refused(tmp_path):
+    for bad in ("../x", "a/b", "/", ".hidden", "x" * 80):
+        with pytest.raises(ValueError):
+            mode.save("herdr", bad)
+    (tmp_path / "mode.json").write_text('{"mode": "herdr", "session": "../../etc"}')
+    assert mode.saved_session() is None
+
+
+def test_automatic_goes_back_to_the_settings_files(monkeypatch):
+    monkeypatch.setattr(mode, "_FILE_CHOICE", (None, None))
+    monkeypatch.setattr(settings, "SESSION", None)
+    mode.save("cmux-tui", "work")
+    mode.apply()
+    mode.save("auto")
+    mode.apply()
+    assert settings.BACKEND is None and settings.SESSION is None
+
+
+def test_cli_mode_with_session(monkeypatch):
+    monkeypatch.setattr(cli.instance, "running_pid", lambda: None)
+    assert cli.cmd_mode(type("A", (), {"mode": "cmux-tui", "session": "work"})()) == 0
+    assert mode.saved_session() == "work"

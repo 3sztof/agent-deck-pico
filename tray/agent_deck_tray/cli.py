@@ -3,10 +3,19 @@
     agent-deck start        start the menu bar app in the background (or do nothing if it runs)
     agent-deck stop         quit the running menu bar app
     agent-deck status       is it running; board and cmux state as the app last saw it
-    agent-deck mode [MODE]  show or set the multiplexer: auto, herdr, cmux-tui, cmux-app
+    agent-deck mode [MODE] [--session NAME]
+                            show or set the multiplexer: auto, herdr, cmux-tui, cmux-app
     agent-deck guide        open the setup guide
+    agent-deck doctor       the setup guide's checks as text (no window needed)
+    agent-deck connect claude|opencode|cmux
+                            let the deck answer an agent (herdr, cmux-tui) / install cmux hooks
+    agent-deck disconnect claude|opencode
+    agent-deck flash        put MicroPython on a new board (BOOTSEL), then the app installs
+                            the deck
+    agent-deck board        ask the running app to install the deck on the board
     agent-deck install      add Agent Deck to ~/Applications and start it at login
-    agent-deck uninstall    remove those again (keeps the Keychain password; see the guide)
+    agent-deck uninstall    remove those, and the Claude hook and OpenCode plugin it added
+                            (keeps your settings and the Keychain password)
     agent-deck tray         run the menu bar app in the foreground (what `start` launches)
 """
 
@@ -59,12 +68,18 @@ def cmd_status(args):
     if pid:
         st = paths.read_status()
         hello = st.get("hello") or {}
-        print("board: {} {}".format(st.get("board"), st.get("port") or ""))
+        print("board: {} {}{}".format(st.get("board"), st.get("port") or "",
+                                       " ({})".format(st["busy"]) if st.get("busy") else ""))
         print("board version: {}".format(hello.get("v") or "unknown"))
         print("cmux: {}".format(st.get("cmux")))
     from agent_deck_tray import mode
 
     print("mode: {}".format(mode.describe()))
+    import userconfig
+
+    for label, f in (("bridge settings", userconfig.host_file()),
+                     ("board settings", userconfig.board_file())):
+        print("{}: {}{}".format(label, f, "" if f.exists() else " (none: defaults)"))
     print("start at login: {}".format("yes" if autostart.login_enabled() else "no"))
     print("log: {}".format(paths.log_file()))
     return 0
@@ -77,7 +92,7 @@ def cmd_mode(args):
         print(mode.describe())
         return 0
     try:
-        mode.save(args.mode)
+        mode.save(args.mode, getattr(args, "session", None))
     except ValueError as e:
         print(e)
         return 2
@@ -85,6 +100,80 @@ def cmd_mode(args):
     if instance.running_pid():
         cmd_stop(args)
         return cmd_start(args)
+    return 0
+
+
+def cmd_doctor(args):
+    from agent_deck_tray import guide
+
+    ok = True
+    for c in guide.checks():
+        ok &= c.ok
+        print("{} {}".format("ok  " if c.ok else "FIX ", c.title))
+        for text in (c.detail, "" if c.ok else c.fix):
+            if text:
+                print("     " + text)
+    return 0 if ok else 1
+
+
+def cmd_connect(args):
+    from agent_deck_tray import integrations, setup_checks
+
+    try:
+        if args.agent == "claude":
+            print("Added the agent-deck hook to {}. Restart Claude Code.".format(
+                integrations.install_claude()))
+        elif args.agent == "opencode":
+            print("Installed the plugin in {}. Restart OpenCode.".format(
+                integrations.install_opencode()))
+        else:
+            ok, out = integrations.install_cmux_hooks(setup_checks.CMUX_CLI)
+            print(out or ("done" if ok else "failed"))
+            if not ok:
+                return 1
+            print("Restart agents that were already running.")
+    except (OSError, ValueError) as e:
+        print("Could not connect {}: {}".format(args.agent, e))
+        return 1
+    return 0
+
+
+def cmd_disconnect(args):
+    from agent_deck_tray import integrations
+
+    done = (integrations.remove_claude() if args.agent == "claude"
+            else integrations.remove_opencode())
+    print("Removed." if done else "Nothing to remove.")
+    return 0
+
+
+def cmd_flash(args):
+    from agent_deck_tray import firmware
+
+    try:
+        uf2 = firmware.download()
+        print("Hold BOOTSEL on the Pico while you plug it in...")
+        drive = firmware.flash(uf2, progress=lambda s: print(s + "..."))
+    except firmware.FlashError as e:
+        print(e)
+        return 1
+    print("MicroPython is on the board ({}).".format(drive))
+    if instance.running_pid():
+        paths.send_request("install_board")
+        print("Agent Deck installs the deck next (about a minute).")
+    else:
+        print("Start Agent Deck (`agent-deck start`) and choose Board > Install agent-deck "
+              "on the board.")
+    return 0
+
+
+def cmd_board(args):
+    if not instance.running_pid():
+        print("Agent Deck is not running: `agent-deck start` first (it holds the board's "
+              "port).")
+        return 1
+    paths.send_request("install_board")
+    print("Asked Agent Deck to install the deck (about a minute; `agent-deck status`).")
     return 0
 
 
@@ -108,12 +197,25 @@ def cmd_uninstall(args):
         print("Removed the login item.")
     if autostart.remove_app():
         print("Removed {}".format(autostart.app_path()))
+    from agent_deck_tray import integrations
+
+    if integrations.remove_claude():
+        print("Removed the agent-deck hook from {}.".format(integrations.claude_settings()))
+    if integrations.remove_opencode():
+        print("Removed the agent-deck OpenCode plugin.")
+    print("Your settings in {} stay.".format(userconfig_dir()))
     if sys.platform != "darwin":
         return 0
     print("The socket password stays in the Keychain: remove it from the setup guide "
           "('Forget password') or with `security delete-generic-password -s agent-deck "
           "-a cmux-socket`.")
     return 0
+
+
+def userconfig_dir():
+    import userconfig
+
+    return userconfig.config_dir()
 
 
 def cmd_tray(args):
@@ -129,11 +231,19 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     for name, fn in (("start", cmd_start), ("stop", cmd_stop), ("status", cmd_status),
                      ("guide", cmd_guide), ("install", cmd_install),
-                     ("uninstall", cmd_uninstall), ("tray", cmd_tray)):
+                     ("uninstall", cmd_uninstall), ("tray", cmd_tray), ("doctor", cmd_doctor),
+                     ("flash", cmd_flash), ("board", cmd_board)):
         sub.add_parser(name).set_defaults(fn=fn)
     m = sub.add_parser("mode", help="show or set the multiplexer")
     m.add_argument("mode", nargs="?", help="auto | herdr | cmux-tui | cmux-app")
+    m.add_argument("--session", help="herdr or cmux-tui session (default: the default one)")
     m.set_defaults(fn=cmd_mode)
+    c = sub.add_parser("connect", help="let the deck answer an agent")
+    c.add_argument("agent", choices=("claude", "opencode", "cmux"))
+    c.set_defaults(fn=cmd_connect)
+    d = sub.add_parser("disconnect", help="undo connect")
+    d.add_argument("agent", choices=("claude", "opencode"))
+    d.set_defaults(fn=cmd_disconnect)
     args = ap.parse_args(argv)
     if not getattr(args, "fn", None):
         ap.print_help()
