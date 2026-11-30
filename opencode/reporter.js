@@ -37,7 +37,7 @@ export function toolPreview(name, input) {
 export class Reporter {
   constructor(path, now = Date.now, terminal = terminalId()) {
     this.path = path;
-    this.terminal = terminal ?? null; // cmux-tui terminal / herdr pane, binds root sessions
+    this.terminal = terminal ?? null; // herdr app terminal / cmux-tui terminal / herdr pane, binds root sessions
     this.now = now;
     this.sessions = new Map();
     this.activity = new Map(); // session id -> {prompt, tool, reply, at}

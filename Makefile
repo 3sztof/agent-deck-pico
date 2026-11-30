@@ -23,7 +23,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check tui-check herdr-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release
+	test cmux-setup cmux-check tui-check herdr-check herdr-app-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -154,6 +154,16 @@ tui-check: ## cmux-tui: session socket, agents, hook providers and the deck's in
 	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: agent-deck connect claude"
 	@{ test -f ~/.config/opencode/plugins/agent-deck/index.js || grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json*; } && echo "opencode   agent-deck plugin installed (approve + context)" || echo "opencode   agent-deck plugin missing: agent-deck connect opencode"
 	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
+
+# The herdr app (herdr-core): terminals, their status and the deck's integrations.
+HC ?= $(or $(shell command -v herdr-core 2>/dev/null),$(HOME)/.local/bin/herdr-core)
+
+herdr-app-check: ## herdr app: herdr-core's terminals with their status, and the deck's integrations
+	@test -x "$(HC)" || { echo "herdr-core not found (install the Herdr app, or HC=/path/to/herdr-core)"; exit 1; }
+	@"$(HC)" server status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("herdr-core", d["version"], "live terminals:", d["live"])'
+	@"$(HC)" ls --json | python3 -c 'import json,sys; [print("%-5s %-10s %-8s %s" % (t["address"], t.get("agent") or "-", t.get("status") or "-", t.get("where") or "")) for t in json.load(sys.stdin)["terminals"]]'
+	@grep -qs 'agent_hook.py' ~/.claude/settings.json && echo "claude     agent-deck hook installed (approve + context)" || echo "claude     agent-deck hook missing: agent-deck connect claude"
+	@{ test -f ~/.config/opencode/plugins/agent-deck/index.js || grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json*; } && echo "opencode   agent-deck plugin installed (approve + context)" || echo "opencode   agent-deck plugin missing: agent-deck connect opencode"
 
 # herdr: same agent-deck hook and plugin as cmux-tui.
 HERDR_SESSION ?= default

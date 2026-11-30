@@ -201,7 +201,8 @@ def test_backend_selection(monkeypatch, tmp_path):
     monkeypatch.setattr(bridge.settings, "BACKEND", None)
     assert bridge.backend({"CMUX_TUI_SOCKET": "/x.sock"}) == "cmux-tui"
     monkeypatch.setattr(bridge.sys, "platform", "linux")
-    env = {"XDG_RUNTIME_DIR": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "cfg")}
+    env = {"XDG_RUNTIME_DIR": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+           "XDG_STATE_HOME": str(tmp_path / "state")}
     assert bridge.backend(env) == "cmux-app"
     (tmp_path / "cmux-tui-{}".format(os.getuid())).mkdir()
     assert bridge.backend(env) == "cmux-tui"

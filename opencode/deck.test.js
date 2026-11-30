@@ -111,6 +111,7 @@ test("terminal id: cmux-tui terminal, else herdr pane inside herdr", () => {
   assert.equal(terminalId({ HERDR_ENV: "1", HERDR_PANE_ID: "w1:p2" }), "w1:p2");
   assert.equal(terminalId({ HERDR_PANE_ID: "w1:p2" }), undefined);
   assert.equal(terminalId({}), undefined);
+  assert.equal(terminalId({ HC_TERMINAL_ID: "t3", HERDR_ENV: "1", HERDR_PANE_ID: "w1:p2" }), "t3");
 });
 
 test("form answers by option index when labels repeat", () => {

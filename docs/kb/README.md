@@ -12,7 +12,8 @@ dashboard-only commands they mention don't exist in this repo.
 | File | Read before |
 |---|---|
 | [cmux.md](cmux.md) | the bridge: cmux socket, events, Feed API, password mode, the USB serial link |
-| [herdr.md](herdr.md) | the herdr backend (`host/herdr.py`): socket API, ids, agent states |
+| [herdr-app.md](herdr-app.md) | the herdr app backend (`host/herdr_core.py`): herdr-core's socket and API, labels, "your turn", the window's commands |
+| [herdr.md](herdr.md) | the herdr terminal multiplexer backend (`host/herdr.py`): socket API, ids, agent states |
 | [hardware-display.md](hardware-display.md) | touching `lib/hardware.py`, screen speed, buttons, rotation |
 | [graphics.md](graphics.md) | drawing, fonts, the pet, frame rate |
 | [memory.md](memory.md) | caching data, large buffers, any `MemoryError` or lock-up |

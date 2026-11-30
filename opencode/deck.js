@@ -1,4 +1,4 @@
-// Answer OpenCode permission prompts and questions from agent-deck (cmux-tui, herdr).
+// Answer OpenCode permission prompts and questions from agent-deck (herdr app, herdr, cmux-tui).
 // Those multiplexers show OpenCode's requests but can't answer them; this asks the bridge over its
 // local socket (host/approvals.py) and replies through the plugin API. Whatever answers
 // first wins: replying in OpenCode withdraws the deck's request.
@@ -27,9 +27,11 @@ export function privateDirOk(dir, uid = process.getuid?.()) {
 }
 
 /** Deck request for a permission prompt. */
-// The cmux-tui terminal id or the herdr pane id this OpenCode runs in.
+// The herdr app terminal (t1), the cmux-tui terminal id or the herdr pane id this OpenCode
+// runs in.
 export function terminalId(env = process.env) {
-  return env.CMUX_TUI_TERMINAL_ID || (env.HERDR_ENV === "1" && env.HERDR_PANE_ID) || undefined;
+  return env.HC_TERMINAL_ID || env.CMUX_TUI_TERMINAL_ID
+    || (env.HERDR_ENV === "1" && env.HERDR_PANE_ID) || undefined;
 }
 
 export function permissionRequest(p, terminal) {

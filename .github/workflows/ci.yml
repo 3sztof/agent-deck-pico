@@ -119,6 +119,7 @@ jobs:
           import glob, zipfile
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
           need = ["agent_deck_tray/host/bridge.py", "agent_deck_tray/host/herdr.py",
+                  "agent_deck_tray/host/herdr_core.py",
                   "agent_deck_tray/device/main.py", "agent_deck_tray/lib/hardware.py",
                   "agent_deck_tray/host/userconfig.py", "agent_deck_tray/opencode/index.js",
                   "agent_deck_tray/opencode/deck.js"]

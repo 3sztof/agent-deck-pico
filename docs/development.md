@@ -13,6 +13,7 @@ make deploy                 # lib/ + device/ (+ ~/.config/agent-deck/config.py) 
 make deck                   # the bridge in the foreground, instead of the app
 make tray-install           # or: install the app from this checkout
 make cmux-setup             # cmux hooks for every agent on PATH (cmux app), then cmux-check
+make herdr-app-check        # herdr app: herdr-core's terminals, hook and plugin status
 make herdr-check            # herdr / cmux-tui: session, agents, hook and plugin status
 make tui-check
 make claude-hook            # a Claude hook block pointing at this checkout's host/agent_hook.py
@@ -78,6 +79,7 @@ secret key never enters the container; the setup script imports your public key 
 | `device/link.py` | USB serial JSON lines |
 | `lib/` | Device library shared with the boot splash: hardware pins and orientation, UI helpers, the pet, fonts |
 | `host/bridge.py` | cmux <-> board: snapshots, replies, open-in-cmux, socket password |
+| `host/herdr_core.py`, `host/herdr.py`, `host/cmux_tui.py` | Backends for the herdr app (herdr-core), the herdr terminal multiplexer and cmux-tui |
 | `host/tabs.py` | Per-tab state from cmux events, hook sessions and reporter files |
 | `host/deviceset.py` | The board's file set and code version (shared by `make deploy` and the menu bar app); appends your `~/.config/agent-deck/config.py` |
 | `host/userconfig.py` | Your settings files in `~/.config/agent-deck/` (bridge and board) |

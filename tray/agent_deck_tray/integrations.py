@@ -2,8 +2,8 @@
 
 - cmux app: `cmux hooks setup --yes` installs cmux's own hooks for every agent on your PATH
   (what `make cmux-setup` does).
-- herdr / cmux-tui: the agent-deck Claude Code hook and OpenCode plugin answer requests from
-  the deck (neither multiplexer can). The app ships both. Installing copies them to
+- herdr app / herdr / cmux-tui: the agent-deck Claude Code hook and OpenCode plugin answer
+  requests from the deck (none of them can). The app ships both. Installing copies them to
   <state dir>/integrations/ (refreshed on every app start, so an app update updates them) and:
     Claude Code: merges a hooks block into ~/.claude/settings.json (a backup next to it first;
       other hooks and settings stay as they are);

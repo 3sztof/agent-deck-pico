@@ -16,8 +16,8 @@ What it does:
   manual edit approvals), question = one of the listed option labels. "always", "all",
   "bypass" and plan auto modes are never sent from the deck.
 
-cmux-tui and herdr (Linux) are separate backends: host/cmux_tui.py and host/herdr.py,
-chosen by settings.BACKEND.
+The herdr app (herdr-core), herdr and cmux-tui are separate backends: host/herdr_core.py,
+host/herdr.py and host/cmux_tui.py, chosen by settings.BACKEND.
 
 Which agents can be answered (cmux app): those with a blocking cmux Feed hook (Claude Code,
 OpenCode, Gemini, Cursor, Copilot, ...). Pi, Codex and omp only report status (docs/kb/cmux.md).
@@ -818,26 +818,31 @@ class Service:
                 need = False
 
 
-BACKENDS = ("cmux-app", "cmux-tui", "herdr")
+BACKENDS = ("herdr-app", "herdr", "cmux-app", "cmux-tui")
 
 
 CMUX_APP = "/Applications/cmux.app"
 
 
 def backend(env=None, platform=None, cmux_app=None):
-    """settings.BACKEND, else the multiplexer the bridge runs in, else on Linux herdr (when
-    its default socket exists) or cmux-tui, else on macOS the cmux app (herdr when the cmux
-    app isn't installed and herdr is). See settings.py."""
+    """settings.BACKEND, else the multiplexer the bridge runs in, else the herdr app when its
+    core runs, else on Linux herdr or cmux-tui, else on macOS the cmux app (herdr when cmux
+    isn't installed). See settings.py."""
     if settings.BACKEND in BACKENDS:
         return settings.BACKEND
     import cmux_tui
     import herdr
+    import herdr_core
 
     env = os.environ if env is None else env
+    if env.get("HC_TERMINAL_SOCKET"):
+        return "herdr-app"
     if env.get("CMUX_TUI_SOCKET"):
         return "cmux-tui"
     if env.get("HERDR_ENV") == "1" or env.get("HERDR_SOCKET_PATH"):
         return "herdr"
+    if herdr_core.available(env):
+        return "herdr-app"
     if (platform or sys.platform) != "darwin":
         if herdr.available(env):
             return "herdr"
@@ -850,9 +855,13 @@ def backend(env=None, platform=None, cmux_app=None):
 
 
 def create(context=True):
-    """The bridge for the configured multiplexer (Bridge, cmux_tui.TuiBridge or
-    herdr.HerdrBridge)."""
+    """The bridge for the configured multiplexer (Bridge, cmux_tui.TuiBridge,
+    herdr.HerdrBridge or herdr_core.HerdrAppBridge)."""
     which = backend()
+    if which == "herdr-app":
+        import herdr_core
+
+        return herdr_core.HerdrAppBridge(context=context)
     if which == "herdr":
         import herdr
 
@@ -865,7 +874,7 @@ def create(context=True):
 
 
 def start_events(bridge, stop):
-    if hasattr(bridge, "start"):  # cmux-tui / herdr: event thread + approval socket
+    if hasattr(bridge, "start"):  # herdr app / herdr / cmux-tui: events + approval socket
         bridge.start(stop)
         return
     threading.Thread(target=event_stream, args=(SOCK, bridge.enqueue_event, stop),

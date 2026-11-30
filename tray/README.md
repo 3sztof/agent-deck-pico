@@ -1,7 +1,7 @@
 # Agent Deck menu bar app
 
 A macOS menu bar app, or a tray icon on Linux, that runs the bridge between your multiplexer
-(the cmux app, herdr or cmux-tui) and the board. It shows your agents in the menu, opens
+(the herdr app, herdr, the cmux app or cmux-tui) and the board. It shows your agents in the menu, opens
 their tabs, flashes and updates the board, connects your agents, and keeps your settings.
 
 ## Install
@@ -23,7 +23,7 @@ Only one program can use the board's port: don't run `make deck` while the app r
 On Linux the icon uses the panel's StatusNotifierItem tray (Waybar, KDE, GNOME with the AppIndicator extension) and needs
 the system's `libayatana-appindicator`; the setup guide window needs Tk (Arch: `sudo pacman -S
 libayatana-appindicator tk`). You need access to the board's serial port (Arch: group `uucp`,
-see [docs/setup.md](../docs/setup.md#herdr-and-cmux-tui)).
+see [docs/setup.md](../docs/setup.md#the-herdr-app-herdr-and-cmux-tui)).
 
 ## The setup guide
 
@@ -34,7 +34,7 @@ a button:
 | Mode | Steps |
 |---|---|
 | cmux app | cmux is installed; its socket is in password mode (button: open cmux's settings); Agent Deck has the password (type it, **Save**); your agents report to cmux (**Install cmux hooks**) |
-| herdr, cmux-tui | the multiplexer runs; the serial port is yours (Linux); the deck can answer Claude Code (**Connect Claude Code**) and OpenCode (**Connect OpenCode**) |
+| herdr app, herdr, cmux-tui | the multiplexer runs; the serial port is yours (Linux); the deck can answer Claude Code (**Connect Claude Code**) and OpenCode (**Connect OpenCode**) |
 | all | the board runs the current deck (**Flash firmware** for a new board, **Install the deck**) |
 
 What each button changes: [docs/setup.md](../docs/setup.md). The board buttons hand the job to
@@ -55,7 +55,7 @@ your agents' hooks keep working in password mode. To undo: set Socket control mo
 | One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab (greyed out on cmux-tui, which can't switch an attached window) |
 | Only when needed | **Install agent-deck on the board** for a board without the deck; **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
 | **Board** | connection, the code version on the board, Install / Update / Reinstall agent-deck on the board, Flash firmware (new board) |
-| **Mode** | which multiplexer: Automatic (shows what it picked), herdr, cmux-tui; cmux app on macOS. With herdr or cmux-tui chosen: **Session**, the live sessions. Choosing one restarts the app |
+| **Mode** | which multiplexer: Automatic (shows what it picked), herdr app, herdr (terminal), cmux-tui; cmux app on macOS. With any but the cmux app chosen: **Session**, the live sessions. Choosing one restarts the app |
 | **Settings** | Setup guide, Edit bridge settings, Edit board settings, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
 
@@ -104,7 +104,7 @@ How to cut one: [docs/development.md](../docs/development.md#ci-and-releases).
 agent-deck status        # running?, board, board version, cmux state, mode, settings files, log
 agent-deck doctor        # the setup guide's checks as text
 agent-deck mode          # the multiplexer in use
-agent-deck mode herdr --session work   # set it: auto | herdr | cmux-tui | cmux-app
+agent-deck mode herdr-app --session work   # set it: auto | herdr-app | herdr | cmux-tui | cmux-app
 agent-deck connect claude|opencode|cmux   # what the guide's Connect / Install hooks buttons do
 agent-deck disconnect claude|opencode
 agent-deck flash         # MicroPython on a new board (BOOTSEL), then the app installs the deck

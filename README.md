@@ -1,7 +1,7 @@
 # Agent Deck
 
-A small USB screen on your desk for the coding agents you run in [cmux](https://cmux.com),
-[herdr](https://herdr.dev) or cmux-tui, on macOS or Linux. It shows what every agent is doing,
+A small USB screen on your desk for the coding agents you run in [herdr](https://herdr.dev),
+[cmux](https://cmux.com) or cmux-tui, on macOS or Linux. It shows what every agent is doing,
 lights up when one needs you or has finished, and lets you allow, deny or answer an agent's
 request with its four buttons, without switching windows.
 
@@ -28,8 +28,9 @@ workspace.
 
   | Multiplexer | Runs on | Mode in the app |
   |---|---|---|
+  | [herdr](https://herdr.dev), the desktop app (recommended) | macOS, Linux | `herdr app` |
+  | herdr, the terminal multiplexer | Linux, macOS | `herdr (terminal)` |
   | [cmux](https://cmux.com), the app | macOS | `cmux app` |
-  | [herdr](https://herdr.dev) | Linux, macOS | `herdr` |
   | cmux-tui, the terminal version of cmux | Linux | `cmux-tui` |
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
@@ -60,10 +61,10 @@ On Linux, also give yourself the serial port once, then log out and back in:
 time from **Settings > Setup guide**. Each step is checked live and has a button where the app
 can fix it:
 
-| Step | cmux app | herdr, cmux-tui |
+| Step | herdr app, herdr, cmux-tui | cmux app |
 |---|---|---|
-| Talk to the multiplexer | set a socket password in cmux and type the same one into the guide | nothing to do |
-| Connect your agents | **Install cmux hooks** | **Connect Claude Code**, **Connect OpenCode** |
+| Talk to the multiplexer | nothing to do | set a socket password in cmux and type the same one into the guide |
+| Connect your agents | **Connect Claude Code**, **Connect OpenCode** | **Install cmux hooks** |
 | Put MicroPython on a new board | **Flash firmware** | **Flash firmware** |
 | Put the deck on the board | **Install the deck** | **Install the deck** |
 
@@ -76,12 +77,13 @@ Restart any agent that was running before you connected it: agents load their ho
 they start.
 
 **3. Check the mode.** **Mode** in the menu shows which multiplexer the app uses.
-**Automatic** picks the one you have: on macOS the cmux app, or herdr when cmux isn't
-installed; on Linux herdr first, then cmux-tui. To pick by hand, choose **Mode > herdr**,
-**cmux-tui** or **cmux app**. The app restarts in that mode. A herdr or cmux-tui mode also
-gets a **Session** submenu for named sessions.
+**Automatic** picks the herdr app whenever it runs. Otherwise it picks, on Linux, the herdr
+terminal multiplexer, then cmux-tui; on macOS the cmux app (or herdr when cmux isn't
+installed). To pick by hand, choose **Mode > herdr app**, **herdr (terminal)**, **cmux-tui**
+or **cmux app**. The app restarts in that mode. Every mode but the cmux app also gets a
+**Session** submenu for named sessions.
 
-From a terminal: `agent-deck mode herdr`, `agent-deck mode cmux-tui --session work`,
+From a terminal: `agent-deck mode herdr-app`, `agent-deck mode cmux-tui --session work`,
 `agent-deck mode auto`.
 
 ## Everyday use
@@ -127,7 +129,7 @@ mode, the board and where the log is (also **Settings > Open log**).
 | "No board connected" | Plug the board in, using a data cable. A new board needs **Flash firmware** first |
 | "Board: connected, no deck on it" | **Install agent-deck on the board** in the menu |
 | "cmux refused the socket password" | **Settings > Setup guide**, then type the password from cmux again |
-| "herdr not reachable" or "cmux-tui not reachable" | Start the multiplexer, or pick the right **Mode** or **Session** |
+| "herdr-app not reachable", "herdr not reachable" or "cmux-tui not reachable" | Start the multiplexer, or pick the right **Mode** or **Session** |
 | An agent doesn't show up | Restart it: agents load hooks at startup |
 | A request shows on the deck but can't be answered | That agent only reports its status in this mode: answer in the terminal ([what works where](docs/setup.md#what-works-in-each-mode)) |
 | The LED blinks red slowly | Agent Deck stopped: open it again, or run `agent-deck start` |
@@ -146,7 +148,7 @@ To remove everything: `agent-deck uninstall`, then `uv tool uninstall agent-deck
 | [OpenCode plugin](opencode/README.md) | what the plugin records for OpenCode tabs |
 | [How it works](docs/how-it-works.md) | the bridge, the multiplexer sockets, what the deck may send |
 | [Development](docs/development.md) | working from a checkout: `make deploy`, `make deck`, tests, screenshots, releases |
-| [Knowledge base](docs/kb/README.md) | measured findings: cmux, herdr, display speed, memory, recovering a hung board |
+| [Knowledge base](docs/kb/README.md) | measured findings: herdr app, herdr, cmux, display speed, memory, recovering a hung board |
 
 ## License
 

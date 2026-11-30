@@ -122,11 +122,29 @@ def herdr_running(path=None, connect=None):
     return Check(True, title, path)
 
 
+def herdr_app_running(path=None, connect=None):
+    """The herdr app: its core (herdr-core) answers on the session socket."""
+    import herdr_core
+
+    path = path or herdr_core.socket_path()
+    title = "The herdr app is running"
+    try:
+        (connect or (lambda p: herdr_core.Client(p).ping()))(path)
+    except (OSError, RuntimeError, ValueError) as e:
+        return Check(False, title, "{}: {}".format(path, e),
+                     "Open Herdr (its core starts with it). For another session choose it in "
+                     "the menu: Mode > Session.")
+    return Check(True, title, path)
+
+
 def multiplexer_running():
-    """The check for the backend the bridge will use (cmux-tui or herdr)."""
+    """The check for the backend the bridge will use (herdr app, herdr or cmux-tui)."""
     import bridge
 
-    return herdr_running() if bridge.backend() == "herdr" else tui_running()
+    which = bridge.backend()
+    if which == "herdr-app":
+        return herdr_app_running()
+    return herdr_running() if which == "herdr" else tui_running()
 
 
 def pico_ports(sysfs="/sys/class/tty"):
@@ -202,7 +220,7 @@ def cmux_hooks(found=None):
 
 
 def claude_hook(installed=None, on_path=None):
-    """herdr / cmux-tui: the agent-deck hook lets the deck answer Claude Code."""
+    """herdr app / herdr / cmux-tui: the agent-deck hook lets the deck answer Claude Code."""
     from agent_deck_tray import integrations
 
     title = "The deck can answer Claude Code"
@@ -219,7 +237,7 @@ def claude_hook(installed=None, on_path=None):
 
 
 def opencode_plugin(installed=None, on_path=None, elsewhere=None):
-    """herdr / cmux-tui: the agent-deck plugin lets the deck answer OpenCode."""
+    """herdr app / herdr / cmux-tui: the agent-deck plugin lets the deck answer OpenCode."""
     from agent_deck_tray import integrations
 
     title = "The deck can answer OpenCode"

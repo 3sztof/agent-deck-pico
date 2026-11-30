@@ -5,8 +5,8 @@ Steps, each with a live check (setup_checks.py) and, where the app can fix it, a
 
 cmux app: cmux is installed; its socket is in password mode; Agent Deck has the same password
 (saved in the Keychain from a hidden field here); your agents have cmux's hooks.
-herdr / cmux-tui: the multiplexer runs; (Linux) the serial port is yours; the deck can answer
-Claude Code and OpenCode (the agent-deck hook and plugin).
+herdr app / herdr / cmux-tui: the multiplexer runs; (Linux) the serial port is yours; the deck
+can answer Claude Code and OpenCode (the agent-deck hook and plugin).
 Both: the board runs the current deck (Flash firmware / Install the deck).
 
 Board actions need the serial port, which the running app holds: the guide asks the app to do
@@ -77,7 +77,8 @@ class Guide:
         frame = ttk.Frame(self.root, padding=16)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Agent Deck setup", font=("", 18, "bold")).pack(anchor="w")
-        ttk.Label(frame, text=INTRO if self.cmux_app else INTRO_TUI.format(self.backend),
+        ttk.Label(frame, text=INTRO if self.cmux_app else INTRO_TUI.format(
+                  mode.LABELS.get(self.backend, self.backend)),
                   wraplength=600, justify="left").pack(anchor="w", pady=(6, 12))
         self.rows = ttk.Frame(frame)
         self.rows.pack(fill="x")

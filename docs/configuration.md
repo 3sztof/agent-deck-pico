@@ -59,9 +59,9 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 
 | Option | Default | What it does |
 |---|---|---|
-| `BACKEND` | `None` | `"cmux-app"`, `"cmux-tui"` or `"herdr"`. `None` = the multiplexer the bridge runs in, else on Linux herdr (if `~/.config/herdr/herdr.sock` exists), then cmux-tui; on macOS the cmux app, or herdr when cmux isn't installed. The app's **Mode** menu wins over this |
-| `SESSION` | `None` | cmux-tui or herdr session. `None` = the one the bridge runs in, else `$CMUX_TUI_SESSION` / `$HERDR_SESSION`, else cmux-tui's `main` / herdr's default. The app's **Mode > Session** wins over this |
-| `SOCKET` | `None` | Multiplexer socket path. `None` = cmux app: `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock`; cmux-tui and herdr: the socket of `SESSION` |
+| `BACKEND` | `None` | `"herdr-app"`, `"herdr"`, `"cmux-app"` or `"cmux-tui"`. `None` = the multiplexer the bridge runs in, else the herdr app when herdr-core's default socket exists, else on Linux herdr (if `~/.config/herdr/herdr.sock` exists), then cmux-tui; on macOS the cmux app, or herdr when cmux isn't installed. The app's **Mode** menu wins over this |
+| `SESSION` | `None` | herdr app, herdr or cmux-tui session. `None` = the one the bridge runs in, else `$HC_SESSION` / `$HERDR_SESSION` / `$CMUX_TUI_SESSION`, else `default` (cmux-tui: `main`). The app's **Mode > Session** wins over this |
+| `SOCKET` | `None` | Multiplexer socket path. `None` = cmux app: `$CMUX_SOCKET_PATH`, else `~/.local/state/cmux/cmux.sock`; herdr app, herdr and cmux-tui: the socket of `SESSION` |
 | `PORT` | `None` | Serial port. `None` = first USB device with vendor id 2e8a. `make deck PORT=...` / `--port` override it |
 | `CONTEXT_MAX_AGE_H` | `6` | Ignore Feed activity older than this many hours when showing context (cmux app). `0` = no limit |
 | `PROMPTS` | `3` | How many of your latest prompts per workspace to send |
@@ -77,8 +77,8 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 From a checkout, `uv run python host/bridge.py --dump --pretty` prints the snapshots with no
 board attached, which shows exactly what the deck would get.
 
-On Linux, agents ask the bridge for approvals over its own socket,
+With the herdr app, herdr and cmux-tui, agents ask the bridge for approvals over its own socket,
 `$XDG_RUNTIME_DIR/agent-deck/deck.sock` (else `~/.local/state/agent-deck/run/deck.sock`).
 `AGENT_DECK_SOCKET` overrides the path for the bridge, the Claude hook and the OpenCode plugin
 alike. Its directory must be yours and closed to others (0700); otherwise nothing connects.
-On macOS (herdr mode) it is `~/.local/state/agent-deck/run/deck.sock`.
+On macOS it is `~/.local/state/agent-deck/run/deck.sock`.

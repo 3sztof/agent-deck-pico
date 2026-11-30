@@ -82,3 +82,11 @@ def test_cli_mode_with_session(monkeypatch):
     monkeypatch.setattr(cli.instance, "running_pid", lambda: None)
     assert cli.cmd_mode(type("A", (), {"mode": "cmux-tui", "session": "work"})()) == 0
     assert mode.saved_session() == "work"
+
+
+def test_herdr_app_mode_and_session(monkeypatch):
+    monkeypatch.setattr(settings, "SESSION", None)
+    mode.save("herdr-app", "work")
+    assert mode.apply() == "herdr-app" and settings.SESSION == "work"
+    assert mode.LABELS["herdr-app"] == "herdr app"
+    assert mode.DEFAULT_SESSION["herdr-app"] == "default"

@@ -1,11 +1,12 @@
-# Optional OpenCode V2 reporter
+# OpenCode plugin
 
-On cmux-tui and herdr (Linux) the plugin also answers OpenCode's permission prompts and
-choice questions from the deck (`deck.js`): neither multiplexer can answer them itself. It replies "once" or
-"reject", never "always", and only with listed options. Forms with free text, numbers,
-booleans, links or conditional fields stay in OpenCode. Reports there carry the cmux-tui
-terminal id (`$CMUX_TUI_TERMINAL_ID`) or the herdr pane id (`$HERDR_PANE_ID`), so sessions
-map to tabs and panes without cmux's bindings.
+On the herdr app, herdr and cmux-tui the plugin also answers OpenCode's permission prompts
+and choice questions from the deck (`deck.js`): none of them can answer these themselves. It
+replies "once" or "reject", never "always", and only with listed options. Forms with free
+text, numbers, booleans, links or conditional fields stay in OpenCode. Reports there carry the
+herdr app terminal (`$HC_TERMINAL_ID`), the cmux-tui terminal id (`$CMUX_TUI_TERMINAL_ID`) or
+the herdr pane id (`$HERDR_PANE_ID`), so sessions map to tabs and panes without cmux's
+bindings.
 
 Two things cmux's own OpenCode plugin doesn't give the deck:
 

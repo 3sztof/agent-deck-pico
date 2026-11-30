@@ -195,7 +195,8 @@ def test_opencode_report_binds_by_pane(tmp_path):
 def test_backend_selection(monkeypatch, tmp_path):
     monkeypatch.setattr(bridge.settings, "BACKEND", None)
     cfg = tmp_path / "cfg"
-    env = {"XDG_RUNTIME_DIR": str(tmp_path), "XDG_CONFIG_HOME": str(cfg)}
+    env = {"XDG_RUNTIME_DIR": str(tmp_path), "XDG_CONFIG_HOME": str(cfg),
+           "XDG_STATE_HOME": str(tmp_path / "state")}
     assert bridge.backend(dict(env, HERDR_ENV="1"), "darwin") == "herdr"
     assert bridge.backend(dict(env, HERDR_ENV="1", CMUX_TUI_SOCKET="/x"), "linux") == "cmux-tui"
     (tmp_path / "cmux-tui-{}".format(os.getuid())).mkdir()

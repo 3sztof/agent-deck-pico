@@ -1,5 +1,5 @@
-"""Which multiplexer the app talks to (automatic, herdr, cmux-tui or the cmux app) and, for
-herdr and cmux-tui, which session.
+"""Which multiplexer the app talks to (automatic, the herdr app, herdr, cmux-tui or the cmux
+app) and, for all but the cmux app, which session.
 
 The choice is kept in <state dir>/mode.json and applied to settings.BACKEND / SESSION before
 the bridge is created (tray, setup guide, `agent-deck status`). Changing it restarts the app:
@@ -16,9 +16,11 @@ import settings
 from agent_deck_tray import paths
 
 AUTO = "auto"
-MODES = (AUTO, "herdr", "cmux-tui", "cmux-app")
-LABELS = {AUTO: "Automatic", "herdr": "herdr", "cmux-tui": "cmux-tui",
-          "cmux-app": "cmux app (macOS)"}
+MODES = (AUTO, "herdr-app", "herdr", "cmux-tui", "cmux-app")
+LABELS = {AUTO: "Automatic", "herdr-app": "herdr app", "herdr": "herdr (terminal)",
+          "cmux-tui": "cmux-tui", "cmux-app": "cmux app (macOS)"}
+SESSION_MODES = ("herdr-app", "herdr", "cmux-tui")
+DEFAULT_SESSION = {"herdr-app": "default", "herdr": "default", "cmux-tui": "main"}
 # What host/settings.py and your ~/.config/agent-deck/settings.py chose, before the app's
 # choice is applied: Automatic means "use these".
 _FILE_CHOICE = (settings.BACKEND, settings.SESSION)
@@ -59,13 +61,13 @@ def saved_session():
 
 
 def save(mode, session=None):
-    """Save the mode; session only applies to herdr and cmux-tui (None = default)."""
+    """Save the mode; session only applies to SESSION_MODES (None = default)."""
     if mode not in MODES or not available(mode):
         raise ValueError("unknown mode {!r}; one of {}".format(mode, ", ".join(MODES)))
     if not valid_session(session):
         raise ValueError("bad session name {!r}".format(session))
     data = {"mode": mode}
-    if session and mode in ("herdr", "cmux-tui"):
+    if session and mode in SESSION_MODES:
         data["session"] = session
     tmp = _file().with_suffix(".tmp")
     tmp.write_text(json.dumps(data))
@@ -94,7 +96,11 @@ def auto_backend():
 
 
 def sessions(backend):
-    """Live sessions of herdr or cmux-tui, for the menu."""
+    """Live sessions of the herdr app, herdr or cmux-tui, for the menu."""
+    if backend == "herdr-app":
+        import herdr_core
+
+        return herdr_core.sessions()
     if backend == "herdr":
         import herdr
 

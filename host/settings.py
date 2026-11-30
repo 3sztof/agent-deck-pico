@@ -3,19 +3,19 @@
 # ~/.config/agent-deck/settings.py (the end of this file loads it). Command-line flags
 # override both: `bridge.py --help`. No secrets here; committed.
 
-# Which multiplexer: "cmux-app" (the macOS app), "cmux-tui" or "herdr" (Linux terminal
-# multiplexers). None = the one the bridge runs in ($CMUX_TUI_SOCKET,
-# $HERDR_ENV), else on Linux herdr when ~/.config/herdr/herdr.sock exists, else cmux-tui when
-# $XDG_RUNTIME_DIR/cmux-tui-<uid> exists, else the app.
+# Which multiplexer: "herdr-app" (the Herdr desktop app, herdr-core), "herdr" (the herdr
+# terminal multiplexer), "cmux-app" (the macOS cmux app) or "cmux-tui". None = the one the
+# bridge runs in ($HC_TERMINAL_SOCKET, $CMUX_TUI_SOCKET, $HERDR_ENV), else the herdr app when
+# its core runs, else on Linux herdr, then cmux-tui, else the cmux app.
 BACKEND = None
 
 # cmux socket. None = cmux-app: $CMUX_SOCKET_PATH, else ~/.local/state/cmux/cmux.sock;
-# cmux-tui, herdr: the socket of SESSION.
+# herdr app, herdr, cmux-tui: the socket of SESSION.
 SOCKET = None
 
-# cmux-tui or herdr session to show (`cmux --session NAME`, `herdr --session NAME`).
-# None = the one the bridge runs in, else $CMUX_TUI_SESSION / $HERDR_SESSION, else cmux-tui's
-# "main" / herdr's default session.
+# Session to show: herdr app ($HC_SESSION), herdr (`herdr --session NAME`) or cmux-tui
+# (`cmux --session NAME`). None = the one the bridge runs in, else $HC_SESSION /
+# $HERDR_SESSION / $CMUX_TUI_SESSION, else the default session ("default", cmux-tui "main").
 SESSION = None
 
 # Serial port of the board. None = first USB device with the Raspberry Pi vendor id (2e8a).

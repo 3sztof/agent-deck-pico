@@ -80,23 +80,31 @@ Restart agents that were already running.
 
 To get a container session on the deck, run the agent itself on the Mac and keep builds and tests in the container. `cmux ssh` relays Claude Code's hooks from remote hosts (cmux docs); not tested with the deck.
 
-## herdr and cmux-tui
+## The herdr app, herdr and cmux-tui
 
-The app works with [herdr](https://herdr.dev) (an agent multiplexer for Linux and macOS) and
-cmux-tui (the terminal version of cmux, Linux). Neither has a password: their sockets are
-private to your user. Pick one with **Mode** in the menu, and a named session with **Mode >
-Session** (default: herdr's `default`, cmux-tui's `main`).
+The app works with three multiplexers that have no password (their sockets are private to
+your user):
 
-**Automatic** mode uses the multiplexer the app runs in. Outside one, on Linux it picks herdr
-when `~/.config/herdr/herdr.sock` exists (the herdr server is running), else
-cmux-tui when `$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists. On macOS it picks the cmux app, or
-herdr when cmux isn't installed. Set the mode by hand when you use cmux-tui on a machine that
-also has herdr, or herdr on a Mac with cmux.
+- **The herdr app** ([herdr](https://herdr.dev)'s desktop app, macOS and Linux), mode
+  `herdr app`. Its terminals run in herdr-core; the app talks to it over
+  `~/.local/state/herdr-core/default/default.sock`.
+- **herdr**, the terminal multiplexer, mode `herdr (terminal)`, socket
+  `~/.config/herdr/herdr.sock`.
+- **cmux-tui**, the terminal version of cmux (Linux).
+
+Pick one with **Mode** in the menu, and a named session with **Mode > Session** (default:
+`default`; cmux-tui's is `main`).
+
+**Automatic** mode uses the multiplexer the app runs in. Outside one, it picks the herdr app
+when herdr-core's default socket exists, on macOS and Linux. Otherwise, on Linux it picks
+herdr when `~/.config/herdr/herdr.sock` exists, else cmux-tui when
+`$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists; on macOS the cmux app, or herdr when cmux isn't
+installed. Set the mode by hand when you have more than one and want a different one.
 
 1. **Serial port (Linux).** The board's `/dev/ttyACM*` belongs to a group: `uucp` on Arch,
    `dialout` on Debian and Ubuntu. Add yourself once and log in again:
    `sudo usermod -aG uucp $USER`. The setup guide checks this.
-2. **Approvals.** herdr and cmux-tui see when an agent waits for approval but can't answer
+2. **Approvals.** These multiplexers see when an agent waits for approval but can't answer
    it, so the agents ask the app directly over `$XDG_RUNTIME_DIR/agent-deck/deck.sock`
    (`~/.local/state/agent-deck/run/deck.sock` without `XDG_RUNTIME_DIR`, as on macOS):
    - **Connect Claude Code** (or `agent-deck connect claude`) copies the agent-deck hook into
@@ -105,40 +113,41 @@ also has herdr, or herdr on a Mac with cmux.
      your prompt, the running tool and Claude's last reply to the deck. Restart Claude.
    - **Connect OpenCode** (or `agent-deck connect opencode`) copies the agent-deck plugin to
      `~/.config/opencode/plugins/agent-deck/`, which OpenCode loads by itself. It answers
-     permission prompts and choice questions, and reports state and activity per pane.
+     permission prompts and choice questions, and reports state and activity per terminal.
      Restart OpenCode.
 
    **Disconnect** in the guide (or `agent-deck disconnect claude|opencode`) removes exactly
    what was added. App updates refresh the installed copies. Whatever answers first wins:
    when you answer in the terminal, the request leaves the deck. With no board connected, or
    after 110 s (Claude) / 120 s (OpenCode), the agent asks in its terminal as usual.
-3. **Status on herdr.** herdr detects Claude, OpenCode, Codex and others by itself. Its own
-   integrations (`herdr integration install claude`, `... opencode`) make the status exact;
-   they work next to the agent-deck hook and plugin.
+3. **Status.** The herdr app shows the status each agent reports about itself (OpenCode does;
+   others through herdr's integrations). The herdr terminal multiplexer detects Claude,
+   OpenCode, Codex and others by itself; its integrations (`herdr integration install claude`,
+   `... opencode`) make the status exact. Both work next to the agent-deck hook and plugin.
 
-| Agent, in a herdr pane or cmux-tui terminal | On the deck |
+| Agent, in a herdr app, herdr or cmux-tui terminal | On the deck |
 |---|---|
 | Claude Code (connected) | approve / deny, questions, plans, status, context |
 | OpenCode (connected) | approve / deny, choice questions, status, context |
 | Codex, Pi, omp, others the multiplexer knows | status only (working, needs you, your turn) |
 
 Without the agent-deck hook or plugin, an agent still shows its status, and "needs you"
-when it waits for approval. You then answer in the terminal; on herdr the deck's "open"
-button jumps there. On herdr each agent pane is its own deck screen; "your turn" clears once
-you look at the pane in herdr.
+when it waits for approval. You then answer in the terminal; on the herdr app and herdr the
+deck's "open" button jumps there. Each agent terminal is its own deck screen; "your turn"
+clears once you look at it in herdr.
 
 ## What works in each mode
 
-| | cmux app (macOS) | herdr (Linux, macOS) | cmux-tui (Linux) |
-|---|---|---|---|
-| Status, "needs you", "your turn" | yes | yes | yes |
-| Approve / deny, questions | most agents, through cmux's hooks | Claude Code and OpenCode, through the agent-deck hook and plugin | same as herdr |
-| Plans (Claude Code) | yes | yes | yes |
-| Your prompt, the running tool, the last reply | Claude Code, OpenCode (with `opencode/`), Pi, Codex | Claude Code, OpenCode | Claude Code, OpenCode |
-| Model name | yes | yes | yes |
-| "open" button (X) | selects the tab and raises the cmux window | switches the herdr window to the pane | hidden: cmux-tui can't switch an attached window |
-| "your turn" clears when | you look at the tab in cmux | you look at the pane in herdr | you read the tab's notification in cmux-tui |
-| Setup | socket password, cmux hooks | Connect Claude Code / OpenCode | same as herdr |
+| | herdr app (macOS, Linux) | herdr (Linux, macOS) | cmux app (macOS) | cmux-tui (Linux) |
+|---|---|---|---|---|
+| Status, "needs you", "your turn" | yes | yes | yes | yes |
+| Approve / deny, questions | Claude Code and OpenCode, through the agent-deck hook and plugin | same as the herdr app | most agents, through cmux's hooks | same as the herdr app |
+| Plans (Claude Code) | yes | yes | yes | yes |
+| Your prompt, the running tool, the last reply | Claude Code, OpenCode | Claude Code, OpenCode | Claude Code, OpenCode (with the plugin), Pi, Codex | Claude Code, OpenCode |
+| Model name | yes | yes | yes | yes |
+| "open" button (X) | focuses the agent in the herdr window (`herdr-app do agent.focus`) | switches the herdr window to the pane | selects the tab and raises the cmux window | hidden: cmux-tui can't switch an attached window |
+| "your turn" clears when | you look at the agent in herdr | you look at the pane in herdr | you look at the tab in cmux | you read the tab's notification in cmux-tui |
+| Setup | Connect Claude Code / OpenCode | same as the herdr app | socket password, cmux hooks | same as the herdr app |
 
 The cmux-tui gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves an
 attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). So on cmux-tui the

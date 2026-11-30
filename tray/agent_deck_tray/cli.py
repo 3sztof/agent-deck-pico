@@ -4,11 +4,13 @@
     agent-deck stop         quit the running menu bar app
     agent-deck status       is it running; board and cmux state as the app last saw it
     agent-deck mode [MODE] [--session NAME]
-                            show or set the multiplexer: auto, herdr, cmux-tui, cmux-app
+                            show or set the multiplexer: auto, herdr-app, herdr, cmux-tui,
+                            cmux-app
     agent-deck guide        open the setup guide
     agent-deck doctor       the setup guide's checks as text (no window needed)
     agent-deck connect claude|opencode|cmux
-                            let the deck answer an agent (herdr, cmux-tui) / install cmux hooks
+                            let the deck answer an agent (herdr app, herdr, cmux-tui) /
+                            install cmux hooks (cmux app)
     agent-deck disconnect claude|opencode
     agent-deck flash        put MicroPython on a new board (BOOTSEL), then the app installs
                             the deck
@@ -235,8 +237,9 @@ def main(argv=None):
                      ("flash", cmd_flash), ("board", cmd_board)):
         sub.add_parser(name).set_defaults(fn=fn)
     m = sub.add_parser("mode", help="show or set the multiplexer")
-    m.add_argument("mode", nargs="?", help="auto | herdr | cmux-tui | cmux-app")
-    m.add_argument("--session", help="herdr or cmux-tui session (default: the default one)")
+    m.add_argument("mode", nargs="?", help="auto | herdr-app | herdr | cmux-tui | cmux-app")
+    m.add_argument("--session", help="herdr app, herdr or cmux-tui session (default: the "
+                   "default one)")
     m.set_defaults(fn=cmd_mode)
     c = sub.add_parser("connect", help="let the deck answer an agent")
     c.add_argument("agent", choices=("claude", "opencode", "cmux"))

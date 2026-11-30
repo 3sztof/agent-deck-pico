@@ -239,8 +239,8 @@ class TrayApp:
                 label = "Automatic (now {})".format(mode.auto_backend())
             yield Item(label, self._mode_setter(m), radio=True,
                        checked=lambda _, m=m: mode.saved() == m)
-        if self.backend in ("herdr", "cmux-tui") and mode.saved() != mode.AUTO:
-            default = "default" if self.backend == "herdr" else "main"
+        if self.backend in mode.SESSION_MODES and mode.saved() != mode.AUTO:
+            default = mode.DEFAULT_SESSION[self.backend]
             names = [n for n in mode.sessions(self.backend) if n != default]
             current = mode.saved_session()
             if current and current not in names:

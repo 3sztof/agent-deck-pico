@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Claude Code hook for agent-deck on cmux-tui and herdr: approvals and context from the deck.
+"""Claude Code hook for agent-deck on the herdr app, herdr and cmux-tui: approvals and context
+from the deck.
 
-cmux-tui and herdr show Claude's requests but can't answer them. This hook asks the bridge
-(host/approvals.py) and returns the deck's answer to Claude. Standard library only.
+The herdr app, herdr and cmux-tui show Claude's requests but can't answer them. This hook asks
+the bridge (host/approvals.py) and returns the deck's answer to Claude. Standard library only.
 
     PermissionRequest  -> blocks until the deck answers, Claude's own dialog otherwise
     UserPromptSubmit, PreToolUse, Stop -> the deck's "you asked" / "now" / last reply
@@ -48,9 +49,10 @@ def _send(msg, wait):
 
 
 def terminal(env=None):
-    """Where this agent runs: the cmux-tui terminal id or the herdr pane id."""
+    """Where this agent runs: the herdr app terminal (t1), the cmux-tui terminal id or the
+    herdr pane id."""
     env = os.environ if env is None else env
-    return env.get("CMUX_TUI_TERMINAL_ID") or (
+    return env.get("HC_TERMINAL_ID") or env.get("CMUX_TUI_TERMINAL_ID") or (
         env.get("HERDR_PANE_ID", "") if env.get("HERDR_ENV") == "1" else "")
 
 
@@ -153,7 +155,7 @@ def main(stdin=sys.stdin, stdout=sys.stdout):
     except ValueError:
         return 0
     if not isinstance(event, dict) or not terminal():
-        return 0  # not in cmux-tui or herdr: the deck can't place it
+        return 0  # not in the herdr app, herdr or cmux-tui: the deck can't place it
     if event.get("hook_event_name") != "PermissionRequest":
         msg = activity(event)
         if msg:
