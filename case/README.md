@@ -1,0 +1,141 @@
+# Agent Deck case
+
+A 3D-printed case for the Pimoroni Pico Display Pack 2.0 on a Raspberry Pi Pico 2 W, with a
+desk stand that holds it tilted back 50 degrees. Everything is one OpenSCAD file,
+[`agent_deck_case.scad`](agent_deck_case.scad).
+
+**Get the STLs:** download `agent-deck-case-<version>.zip` from the
+[latest release](https://github.com/3sztof/agent-deck-pico/releases/latest) (print-ready,
+already oriented, checked by CI), or render them yourself with `make case` (into `case/stl/`,
+which git ignores: the STLs are generated, not source).
+
+<p align="center">
+  <img src="img/assembly.png" width="420" alt="The deck in its stand, seen from the front">
+  <img src="img/exploded.png" width="420" alt="Exploded view: back shell, boards, button caps, face plate">
+</p>
+
+## Parts
+
+| File | What | Print | Count |
+|---|---|---|---|
+| `agent-deck-front.stl` | face plate: screen window, button holes, LED hole | face down, as exported | 1 |
+| `agent-deck-back.stl` | back shell: screw bosses, USB notch, BOOTSEL slot | floor down, as exported | 1 |
+| `agent-deck-buttons.stl` | 4 stadium caps, X / Y / A / B engraved on top | flange down, as exported | 1 set |
+| `agent-deck-stand.stl` | desk stand with screw flanges | desk face down, as exported | 1 (or `stand_plain`) |
+| `agent-deck-stand_plain.stl` | the same stand without the desk-screw flanges, for glue, tape or rubber feet | desk face down | 1 (or `stand`) |
+| `agent-deck-cable_bar.stl` | slides into the stand's underside and holds the USB cable in its channel | wide face down, as exported | 1 |
+
+Every STL is already oriented for printing. Don't rotate them.
+
+Hardware:
+
+| Part | Count | For |
+|---|---|---|
+| M3 x 4 x 5 mm brass heat-set inserts | 6 | 4 in the front (case screws), 2 in the back's sides (stand lock) |
+| M3 x 16 socket or button head screws | 4 | back shell to front |
+| M3 x 6 or M3 x 8 screws | 2 | stand cheeks into the back's side inserts |
+| 3.5-4 mm countersunk wood screws, or 10 mm stick-on rubber feet | 4 | the stand to the desk, or just rubber feet |
+
+## Print settings
+
+Suggested values for a 0.4 mm nozzle (not yet test-printed); PLA or PETG both work. PETG is a little tougher for
+the stand's lock screws and survives a warm desk better.
+
+| Setting | Front, back, buttons, bar | Stand |
+|---|---|---|
+| Layer height | 0.2 mm (0.12-0.16 for the buttons: crisper letters) | 0.2-0.28 mm |
+| Perimeters / walls | 3 | 3 |
+| Top / bottom layers | 5 / 4 | 4 / 4 |
+| Infill | 25-30 % gyroid | 15-20 % gyroid: it's mostly solid volume; weight helps it stay put |
+| Supports | none | none |
+| Brim | none | none (optional 3 mm brim on a cold or smooth bed) |
+| Elephant's foot compensation | 0.15 mm | 0.15 mm (the base also has a 0.4 mm chamfer) |
+| Seam | rear / aligned | rear |
+
+Approximate PLA at the settings above (estimated from the meshes, not weighed): front 9 g,
+back 21 g, buttons under 1 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 % infill).
+
+### Orientation and supports, part by part
+
+- **Front: face down.** The screen's side sits on the bed, so the visible face is perfectly
+  flat and the screen window's 45-degree chamfer prints as a gentle slope. The inside
+  (pockets for the PCB, glass and button strips) faces up, so nothing needs support. A
+  textured PEI sheet gives the face a nice matte finish.
+- **Back: floor down.** The rim the PCB rests on has a 45-degree underside, designed to
+  print without supports. The screw bosses and the stand-lock blocks grow straight up. The
+  USB notch is open to the floor, so it needs no bridge.
+- **Buttons: flange down.** The engraved letters face up (top surface), so they come out
+  clean. For sharper letters, print the caps at 0.12 mm layers, or use your slicer's
+  "ironing" on the top surface. To make the letters stand out, fill the engraving with a
+  paint pen or acrylic paint and wipe the top while wet.
+- **Stand: desk face down.** It's a wedge: everything above the base slopes inward, so it
+  needs no supports. The cable channel under the base is a 1.8 mm-high slot the slicer
+  bridges over about 5.5 mm; that's an easy bridge. The plug pocket and the bend slot are open
+  to the front, so they print as walls, not ceilings.
+- **Cable bar: wide face down.** It's a flat dovetail strip, 1.8 mm thick. If it slides in
+  too loosely, a drop of glue holds it; if it's too tight, sand its sides or set
+  `bar_fit = 0.2` in the SCAD file and re-render.
+
+## Assembly
+
+1. **Inserts.** Melt the 4 M3 inserts into the front's screw holes (from the inside) and the
+   2 into the back's side blocks. Use a soldering iron at about 220 °C (PLA) or 245 °C
+   (PETG), and press until the insert sits flush.
+2. **Boards.** Lay the Display Pack face down into the front, the button strips over the
+   pockets. The Pico sits behind it on the headers, its micro-USB at the bottom.
+3. **Buttons.** Drop the caps into their holes from inside before the boards: X and Y at the
+   top (next to the LED), A and B at the bottom. The flange keeps them from falling out.
+4. **Close.** Put the back on and screw in the 4 M3 x 16 screws from behind.
+5. **Stand.** Plug the micro-USB cable into the deck. Lay the cable into the stand's bend
+   slot and channel from below, slide the cable bar into its dovetail from the back, then set
+   the deck into the cradle (the plug goes into its pocket) and lock it with the two short M3
+   screws through the cheeks.
+
+<p align="center">
+  <img src="img/assembly-cut.png" width="420" alt="Cut through the middle: the plug, the cable's bend and the channel under the stand">
+  <img src="img/stand-under.png" width="420" alt="The stand from below, with the cable bar (orange) closing the cable channel">
+</p>
+
+The cable bar runs under the whole cable path, the bend included, so the cable can't drop out
+from under the stand or spring up; only the last few millimetres at the back stay open, where
+the cable leaves.
+
+## Before printing everything
+
+The design follows Pimoroni's PIM580 drawing, but a few values are not on it and are marked
+`[ASSUMED]` in the SCAD file (the LCD module's thickness, the switch height, the female header
+height, the micro-USB plug's size). Print the front and the buttons first, fit them on your
+board, and check:
+
+- the screen window lines up with the active area (`active_cy` moves it up or down);
+- the buttons click with the caps in (cap height follows `switch_top`);
+- the LED shows through its hole.
+
+Then print the back and the stand. If the back won't close over the Pico, your header is
+taller: set `female_hdr = 8.5`.
+
+## Changing the design
+
+Every dimension is a named value near the top of `agent_deck_case.scad`, and every other
+number follows from them. `assert()`s stop the render when a change makes parts run into each
+other, a screw too short, or leaves too little plastic: for example around the inserts, or between a
+button hole and the screen window (the plate there is 0.65 mm).
+
+```sh
+make case        # all STLs into case/stl/, the views into case/img/, then the mesh checks
+```
+
+`make case` needs [OpenSCAD](https://openscad.org) 2025 or newer (the Manifold engine; the
+2021.01 release is too old: `brew install --cask openscad@snapshot`) and
+[uv](https://docs.astral.sh/uv/). The mesh checks (`check_meshes.py`) fail when a part is not
+one watertight solid, when the front's back is closed, or when the cable bar overlaps the stand.
+
+Board references: Pimoroni's dimensional drawing and product photo are in [`ref/`](ref/).
+
+## Source control
+
+Only the source is tracked: the SCAD file, the mesh checks, this guide, the rendered views in
+`img/` and Pimoroni's dimensional drawing in `ref/`. The STLs are generated (about 8 MB, and
+they change completely with any dimension), so `case/stl/` is gitignored. CI renders and
+checks them on every push (`ci.yml`, job "case"); a release tag attaches them to the GitHub
+release (`release.yml`).

@@ -17,6 +17,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # OpenSCAD for the case (make case): the snapshot the design is checked with. Ubuntu's
+  # package (2021.01) predates the Manifold engine the case renders with.
+  OPENSCAD_VERSION: 2026.10.05
+  OPENSCAD_SHA256: 388c33da0848e54ec0b46b8e1e4ed05d83bd79865188db9ceba5ea5efdf619f3 # pragma: allowlist secret (release checksum)
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # pragma: allowlist secret (release checksum)
 
@@ -97,6 +101,46 @@ jobs:
       # .pii-denylist, which is never committed), private keys, large files, whitespace.
       - name: pre-commit (all files)
         run: SKIP=gitleaks uv run --group dev pre-commit run --all-files --show-diff-on-failure
+
+  case:
+    name: render + check the 3D-printed case
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.14"
+          enable-cache: false
+      - name: OpenSCAD ${{ env.OPENSCAD_VERSION }} (AppImage, checksum pinned)
+        run: |
+          f="OpenSCAD-${OPENSCAD_VERSION}-x86_64.AppImage"
+          curl -fsSL -o "$f" "https://files.openscad.org/snapshots/$f"
+          echo "${OPENSCAD_SHA256}  $f" | sha256sum -c -
+          chmod +x "$f"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fonts-liberation xvfb
+          # Unpack instead of mounting (the runner has no FUSE); xvfb gives the PNG export a display.
+          ./"$f" --appimage-extract > /dev/null
+          printf '#!/bin/sh\nexec xvfb-run -a %s/squashfs-root/AppRun "$@"\n' "$PWD" \
+            | sudo tee /usr/local/bin/openscad > /dev/null
+          sudo chmod +x /usr/local/bin/openscad
+          openscad --version
+      - name: make case (every part and view, mesh checks)
+        run: make case
+      - name: Zip the STLs
+        run: |
+          mkdir -p dist
+          (cd case && zip -q -r ../dist/agent-deck-case.zip stl README.md img)
+          unzip -l dist/agent-deck-case.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-deck-case
+          path: dist/agent-deck-case.zip
+          if-no-files-found: error
+          retention-days: 14
 
   package:
     name: build the app package

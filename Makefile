@@ -23,7 +23,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check tui-check herdr-check herdr-app-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release
+	test cmux-setup cmux-check tui-check herdr-check herdr-app-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release case
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -97,6 +97,40 @@ test-tray: ## Menu bar app tests (no board needed)
 	cd tray && uv run --group dev pytest -q
 
 test: test-host test-tray ## All host-side tests
+
+# 3D-printed case (case/README.md). Needs OpenSCAD 2025+ (brew install --cask openscad@snapshot).
+OPENSCAD ?= openscad
+CASE_SCAD := case/agent_deck_case.scad
+CASE_PARTS := front back buttons stand stand_plain cable_bar
+# name:part:camera (translate x,y,z, rotate x,y,z, distance), all from the same SCAD file
+CASE_VIEWS := assembly:assembly:0,0,0,62,0,28,0 \
+	assembly-back:assembly:0,0,0,62,0,208,0 \
+	assembly-cut:assembly_cut:0,0,0,90,0,90,0 \
+	exploded:exploded:0,0,0,62,0,28,0 \
+	back:back:0,0,0,55,0,25,0 \
+	section:section:0,0,0,90,0,90,0 \
+	stand-under:stand_under:0,0,0,180,0,0,0 \
+	buttons:buttons:0,0,0,35,0,0,0
+
+case: ## Render the case parts to case/stl/ and the views to case/img/, then check the meshes
+	@mkdir -p case/stl case/img build
+	@for p in $(CASE_PARTS); do \
+		$(OPENSCAD) -q -D 'part="'$$p'"' -o case/stl/agent-deck-$$p.stl $(CASE_SCAD) || exit 1; \
+		echo "  case/stl/agent-deck-$$p.stl"; \
+	done
+	@for v in $(CASE_VIEWS); do \
+		n=$${v%%:*}; r=$${v#*:}; p=$${r%%:*}; c=$${r#*:}; \
+		r=; case $$p in assembly_cut|section) r=--render;; esac; \
+		$(OPENSCAD) -q $$r -D 'part="'$$p'"' -o case/img/$$n.png --imgsize=1200,900 \
+			--colorscheme=Tomorrow --camera=$$c --viewall --autocenter --projection=p $(CASE_SCAD) || exit 1; \
+		echo "  case/img/$$n.png"; \
+	done
+	@# the stand and the cable bar must not overlap: their intersection renders empty
+	@$(OPENSCAD) -D 'part="stand_bar_overlap"' -o build/case-overlap.stl $(CASE_SCAD) 2>&1 \
+		| grep -q "top level object is empty" && echo "  cable bar and stand: no overlap" \
+		|| { echo "FAIL the cable bar overlaps the stand"; exit 1; }
+	uv run --no-project --with trimesh --with numpy --with scipy --with networkx \
+		--with shapely --with rtree python case/check_meshes.py case/stl
 
 demo: ## README screenshots + GIF (docs/demo/) from the board on made-up data (bridge stopped)
 	uv run --group dev python tools/demo.py

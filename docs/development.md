@@ -134,3 +134,13 @@ the firmware's own fonts are either small (bitmap6 / bitmap8) or blocky when sca
 headings and cards (scale 3+) still use bitmap8 scaled up. To regenerate or change a size,
 see the docstring in `tools/bdf2py.py`. Spleen is fixed-width ASCII; the bridge already folds
 text to ASCII.
+
+## 3D-printed case
+
+`case/` holds the OpenSCAD source of the case and stand, the rendered views and a print guide
+([`case/README.md`](../case/README.md)). `make case` renders every part and view and runs mesh
+checks (one watertight solid per part, the front's back open, the cable bar clear of the
+stand). It needs OpenSCAD 2025 or newer (`brew install --cask openscad@snapshot`).
+
+The STLs are not tracked: CI renders and checks them on every push (job "case"), and each
+release attaches them as `agent-deck-case-<version>.zip`.

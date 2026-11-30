@@ -16,3 +16,10 @@ node_modules/
 .qmd/index.sqlite
 .qmd/index.sqlite-shm
 .qmd/index.sqlite-wal
+
+# Pimoroni product photo used while designing the case: theirs, not redistributed here
+case/ref/pico-display-pack-2.0-1.jpg
+
+# Case STLs are rendered from case/agent_deck_case.scad (make case) and attached to each
+# GitHub release; they are not tracked (about 8 MB per design change).
+case/stl/

@@ -42,6 +42,8 @@ workspace.
   ways Windows doesn't have. Windows support is not tested and would need work.
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
+- Optional: a 3D printer for the [case and desk stand](#case-and-desk-stand), plus six M3
+  heat-set inserts and six M3 screws.
 - Linux only: `libayatana-appindicator` (for the tray icon) and Tk (for the setup window).
   On Arch: `sudo pacman -S libayatana-appindicator tk`.
 
@@ -127,6 +129,20 @@ use **Board > Reinstall agent-deck on the board** after a board change. Every op
 menu when there is a new release. When the board runs older code than the app ships, the menu
 shows **Update agent-deck on the board**.
 
+## Case and desk stand
+
+<p align="center">
+  <img src="case/img/assembly.png" width="420" alt="The deck in its 3D-printed case, on the
+  desk stand that tilts it back 50 degrees">
+</p>
+
+A printable case for the board and a desk stand that holds it tilted back 50 degrees, with the
+USB cable routed under the stand. Everything prints without supports. Download the
+print-ready STLs (`agent-deck-case-<version>.zip`) from the
+[latest release](https://github.com/3sztof/agent-deck-pico/releases/latest), or render them
+yourself with `make case`. Parts, print settings, orientation, hardware and assembly:
+[case/README.md](case/README.md).
+
 ## If something's wrong
 
 `agent-deck doctor` runs the setup guide's checks in a terminal. `agent-deck status` shows the
@@ -156,6 +172,7 @@ To remove everything: `agent-deck uninstall`, then `uv tool uninstall agent-deck
 | [OpenCode plugin](opencode/README.md) | what the plugin records for OpenCode tabs |
 | [How it works](docs/how-it-works.md) | the bridge, the multiplexer sockets, what the deck may send |
 | [Development](docs/development.md) | working from a checkout: `make deploy`, `make deck`, tests, screenshots, releases |
+| [Case and stand](case/README.md) | the 3D-printed case: parts, print settings, assembly, changing the design |
 | [Knowledge base](docs/kb/README.md) | measured findings: herdr app, herdr, cmux, display speed, memory, recovering a hung board |
 
 ## License
