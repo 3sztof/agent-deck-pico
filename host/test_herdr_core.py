@@ -87,6 +87,15 @@ def test_states_map_to_deck_states():
     assert w["sp3"]["s"] == tabs.IDLE and w["sp3"]["n"] == "empty"
 
 
+def test_task_title():
+    assert herdr_core.task_title(term("t1", where="ws / review"), {}, "ws") == "review"
+    assert herdr_core.task_title(term("t1", title="OC | Fix the build"), {}, "ws") == \
+        "Fix the build"
+    assert herdr_core.task_title(term("t1", title="OC | x"), {"title": "Session"}, "ws") == \
+        "Session", "the agent's own report wins over the terminal title"
+    assert herdr_core.task_title(term("t1"), {}, "ws") == "ws"
+
+
 def test_hidden_workers_and_finished_terminals_stay_off():
     hidden = term("t5", space=None, state="working")
     gone = dict(term("t6", state="idle"), state="finished")
@@ -150,12 +159,17 @@ def test_open_uses_the_window_command(monkeypatch):
         calls.append(args)
         return R()
     monkeypatch.setattr(herdr_core, "herdr_app_cli", lambda: "/x/herdr-app")
+    monkeypatch.setattr(herdr_core.sys, "platform", "linux")
     b = hb([term("t1", state="idle"), term("t9", "sp9", "quiet / 1")], run=run)
     b.snapshot()
     assert b.focus({"id": "t1"}) == (True, "")
     assert calls[-1] == ["/x/herdr-app", "do", "agent.focus", "--terminal", "t1"]
     assert b.focus({"id": "sp9"}) == (True, "")
     assert calls[-1] == ["/x/herdr-app", "do", "space.select", "--id", "sp9"]
+    monkeypatch.setattr(herdr_core.sys, "platform", "darwin")
+    assert b.focus({"id": "t1"}) == (True, "")
+    assert calls[-2:] == [["/x/herdr-app", "do", "agent.focus", "--terminal", "t1"],
+                          ["open", "-b", "dev.herdr.app"]], "macOS: bring Herdr to the front"
     assert b.focus({"id": "nope"}) == (False, "not on deck")
     R.stdout = '{"error":"no terminal t1"}'
     assert b.focus({"id": "t1"}) == (False, "no terminal t1")

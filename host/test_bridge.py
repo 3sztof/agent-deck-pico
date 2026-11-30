@@ -268,8 +268,31 @@ def test_service_serves_one_board_session_and_publishes_state(monkeypatch):
     inbox.put(("err", "unplugged"))
     with pytest.raises(OSError):
         svc.serve(ser, inbox)
-    assert ser.written and b'"t":"s"' in ser.written[0]
+    assert any(b"\"t\":\"s\"" in w for w in ser.written)
     assert seen[-1]["snapshot"] == snap and seen[-1]["cmux"] == "ok"
+
+
+def test_service_asks_a_silent_deck_who_it_is(monkeypatch):
+    # The deck only says hi by itself after losing the host for HOST_TIMEOUT_S: an app
+    # restart within that never learned the board's version (setup guide stuck on
+    # "waiting for the deck to answer", 2026-11-30).
+    b = bridge.Bridge(None)
+    monkeypatch.setattr(b, "snapshot", lambda: {"t": "s", "w": []})
+    monkeypatch.setattr(bridge, "HEY_S", 3600)
+    svc = bridge.Service(b)
+    ser = FakeSerial()
+    inbox = bridge.queue.Queue()
+    inbox.put(("msg", {"t": "hi", "v": "abc"}))
+    inbox.put(("err", "unplugged"))
+    with pytest.raises(OSError):
+        svc.serve(ser, inbox)
+    assert ser.written[0] == b'{"t":"hey"}\n', "ask first thing"
+    assert svc.state()["hello"] == {"t": "hi", "v": "abc"}
+    n = ser.written.count(b'{"t":"hey"}\n')
+    inbox.put(("err", "unplugged"))
+    with pytest.raises(OSError):
+        svc.serve(ser, inbox)
+    assert ser.written.count(b'{"t":"hey"}\n') == n, "no more asking once it said hi"
 
 
 def test_service_pause_closes_the_port_and_resume_reopens(monkeypatch):

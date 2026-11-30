@@ -79,6 +79,21 @@ SAMPLE = {"t": "s", "w": [
 SCREENS = {"Agents": None, "Ask": "W1", "Question": "W2", "Multi": "W5", "Plan": "W3",
            "Busy": "W4", "Done": "W7", "Idle": "W6", "Failed": "W8"}
 
+# herdr app: spaces are named after their folder, the task is the agent's session title
+# (host/herdr_core.py task_title). page('HerdrAgents', HERDR) / page('HerdrBusy', HERDR).
+HERDR = {"t": "s", "w": [
+    {"id": "t1", "wid": "sp1", "wn": "garden-planner", "n": "Raised bed layout", "s": "run",
+     "p": "working", "a": "opencode", "rs": 312, "ti": 0, "tn": 1,
+     "t": "bash make test", "u": "lay out the raised beds for spring",
+     "us": ["lay out the raised beds for spring"], "m": "", "d": []},
+    {"id": "t2", "wid": "sp2", "wn": "metrics-db", "n": "Events table retention", "s": "done",
+     "p": "your turn", "a": "claude", "fin": 90, "ti": 0, "tn": 1, "u": "", "m": "Done.",
+     "d": []},
+    {"id": "t3", "wid": "sp3", "wn": "music-recs", "n": "Bands like Khruangbin", "s": "idle",
+     "p": "idle", "a": "opencode", "ti": 0, "tn": 1, "u": "", "m": "", "d": []},
+]}
+SCREENS.update({"HerdrAgents": None, "HerdrBusy": "t1"})
+
 
 def theme(name):
     main.T = themes.load(name)

@@ -182,9 +182,11 @@ def apply(snap):
         w["wn"] = w.get("wn") or w["n"]
         w["wid"] = w.get("wid") or w["id"]
         many = w.get("tn", 1) > 1
-        # Header: workspace name, then the tab title when the workspace has several tabs.
-        w["nl"] = gfx.wrap(w["wn"], W - 16, 2, 1 if many else 2)
-        w["tl"] = gfx.fit(w["n"], W - 76) if many else ""  # room for "tab 1/2"
+        # Header: workspace name, then the tab title (the task) when it says something else:
+        # several tabs, or a workspace named after its folder (herdr app).
+        titled = many or w["n"] != w["wn"]
+        w["nl"] = gfx.wrap(w["wn"], W - 16, 2, 1 if titled else 2)
+        w["tl"] = gfx.fit(w["n"], W - (76 if many else 20)) if titled else ""  # "tab 1/2"
         w["ul"] = gfx.wrap(w.get("u", ""), W - 40, TEXT, 2) if SHOW_CONTEXT else []
         # working screen: latest prompts, older ones get 1 line, the newest up to 4
         us = (w.get("us") or []) if SHOW_CONTEXT else []
@@ -543,11 +545,13 @@ def draw_overview():
         ix = 12 if many else 4
         T.panel(ix, y, W - ix - 4, h, edge)
         gfx.rect(ix, y, 3, h, T.state_pen("ask" if w["d"] else w["s"]))
-        gfx.text(gfx.fit(w["n"] if many else w["wn"], W - ix - 14, 2), ix + 8, y + 3, T.text, 2)
+        gfx.text(gfx.fit(w["n"], W - ix - 14, 2), ix + 8, y + 3, T.text, 2)  # the task
         x = ix + 8
         x += state_chip(w, x, y + 20) + 4
         x += agent_chip(w.get("a", ""), x, y + 20) + 4
         sub = "{} waiting".format(len(w["d"])) if w["d"] else (w.get("t") or when(w))
+        if not many and w["n"] != w["wn"]:  # the row shows the task: say where it runs
+            sub = w["wn"] + ("  " + sub if sub else "")
         if sub and x < W - 30:
             gfx.text(gfx.fit(sub, W - x - 8), x, y + 21, T.warn if w["d"] else T.dim)
         y += h + 3
@@ -557,7 +561,7 @@ def draw_overview():
                  bg=T.bg)
         y += 14
     if idle:
-        names = ", ".join(w["n"] if w.get("tn", 1) > 1 else w["wn"] for w in idle)
+        names = ", ".join(w["n"] for w in idle)
         gfx.text(gfx.fit("{} idle: {}".format(len(idle), names), W - 16), 8, y + 2, T.dim,
                  bg=T.bg)
         y += 16
@@ -586,10 +590,10 @@ def draw_workspace(w):
         gfx.text(line, 8, y, T.text, 2, bg=T.bg)
         y += 17
     if w["tl"]:
-        tabs_txt = "tab {}/{}".format(w.get("ti", 0) + 1, w.get("tn", 1))
         gfx.text(">" + w["tl"], 8, y, T.info, bg=T.bg)
         gfx.text(">", 8, y, T.fg)
-        gfx.right(tabs_txt, y, T.dim, 1, 8, bg=T.bg)
+        if w.get("tn", 1) > 1:
+            gfx.right("tab {}/{}".format(w.get("ti", 0) + 1, w["tn"]), y, T.dim, 1, 8, bg=T.bg)
         y += 15
     x = 8
     x += state_chip(w, x, y) + 4
@@ -875,6 +879,8 @@ def handle(msg):
     t = msg.get("t")
     if t == "s":
         apply(msg)
+    elif t == "hey":  # the host (re)connected and asks who we are
+        link.send({"t": "hi", "app": "agent-deck", "v": DECK_VERSION})
     elif t == "gone":
         if msg.get("ok"):
             show_popup("OPENED", T.info, "in cmux", 900)

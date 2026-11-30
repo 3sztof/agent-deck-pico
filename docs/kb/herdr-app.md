@@ -60,3 +60,14 @@ Measured on macOS, 2026-11-30, against the user's live core, read-only (`hello`,
 - 2026-11-30, `settings.BACKEND = "herdr-app"`, `bridge.create().snapshot()` against the live
   core: four agent screens (t1 working with the plugin's current tool, t2, t3, t5 idle), space
   names from `where`, the plain shell `t4` left off.
+
+## Fixes after the first test (2026-11-30)
+
+- "open" (X) moved focus inside the Herdr window but left Herdr behind other apps. On macOS
+  the bridge now also runs `open -b dev.herdr.app` after `agent.focus`, as it does for cmux.
+  [INFERENCE: not pressed on the board yet.]
+- Screens showed only the space name, which is the folder name ("agent-deck-pico") until you
+  rename the space. The task is the agent's own status title (OpenCode: its session name),
+  else the terminal title without OpenCode's `OC | ` prefix (`task_title`). The deck now shows
+  the task as the overview row's name and a second header line, with the space after the
+  chips. Checked with `make shot` on made-up data (`app.page('HerdrAgents', app.HERDR)`).

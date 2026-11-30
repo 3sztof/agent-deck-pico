@@ -114,6 +114,7 @@ def wire(line):
 PICO_VID = 0x2E8A
 CMUX_BUNDLE = "com.cmuxterm.app"
 RESEND_S = settings.RESEND_S
+HEY_S = 5  # ask a silent deck who it is this often until it answers
 DEBOUNCE_S = 0.15
 FEED_TIMEOUT_S = 120  # cmux Feed gives up on a decision after this (docs/feed.md)
 MAX_WS = settings.MAX_SCREENS
@@ -747,6 +748,9 @@ class Service:
             self.idle.clear()
             log("connected", port)
             self._publish(board="connected", port=port, hello=None, connected_at=time.time())
+            # The deck says hi by itself only after it lost the host for HOST_TIMEOUT_S, so a
+            # quick restart (the app, a mode change) never heard it: serve() asks ("hey").
+            # Decks older than "hey" ignore it.
             inbox = queue.Queue()
             rstop = threading.Event()
             threading.Thread(target=serial_reader, args=(ser, inbox, rstop), daemon=True).start()
@@ -769,7 +773,11 @@ class Service:
         raises OSError when the board goes away."""
         bridge = self.bridge
         last_sent, last_t, need = None, 0.0, True
+        last_hey = 0.0  # ask at once (run() also asks on connect; a booting deck can miss it)
         while not (self.stop.is_set() or self.paused.is_set()):
+            if self._state.get("hello") is None and time.time() - last_hey >= HEY_S:
+                last_hey = time.time()
+                ser.write(b'{"t":"hey"}\n')  # a deck still booting missed the first one
             try:
                 kind, val = inbox.get(timeout=0.05)
             except queue.Empty:

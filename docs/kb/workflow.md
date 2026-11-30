@@ -131,3 +131,13 @@ When to use what:
   (cmux hooks found for opencode, codex, omp). Not yet tested here: **Flash firmware** with a
   real board in BOOTSEL, and the guide's buttons on Linux. [INFERENCE: the flash path follows
   `make flash`, which is known to work.]
+
+## The board's version after a quick app restart (2026-11-30)
+
+- The deck sends `{"t":"hi","v":...}` only while it has no host, and it counts the host as
+  gone after `HOST_TIMEOUT_S` (15 s). An app restart or mode change reconnects within a few
+  seconds, so the deck never said hi: `agent-deck status` showed `board version: unknown` and
+  the setup guide stayed on "waiting for the deck to answer". The bridge now asks
+  (`{"t":"hey"}`) on every connection and every `HEY_S` (5 s) until the deck answers. After
+  deploying cff59a9fe563, `agent-deck stop; agent-deck start` reported the version within 6 s.
+  Decks older than "hey" ignore it, so they need one board update from the app first.

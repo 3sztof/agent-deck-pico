@@ -13,7 +13,9 @@ $HC_TERMINAL_SOCKET inside one of its terminals, else <state>/herdr-core/<sessio
   working; the app sets `herdr.seen` to the turn you have looked at.
 - `events.subscribe` (own connection): a snapshot, then `event` notifications and a
   `heartbeat` every 15 s. The bridge only uses them to wake up and re-reads terminal.list.
-- "open": `herdr-app do agent.focus --terminal tN`, the window's own command.
+- "open": `herdr-app do agent.focus --terminal tN`, the window's own command. It moves focus
+  inside the window but leaves the app behind others (seen 2026-11-30), so on macOS the bridge
+  also brings Herdr to the front (`open -b dev.herdr.app`), as it does for cmux.
 
 herdr-core sees an agent blocked on a request but can't answer it, so decisions and context
 come from the agents through the bridge's own socket (host/approvals.py), as on cmux-tui and
@@ -25,6 +27,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -34,6 +37,7 @@ import tabs
 
 GENERATION = 1
 HEARTBEAT_S = 15
+HERDR_BUNDLE = "dev.herdr.app"  # Herdr.app's CFBundleIdentifier (0.1.18)
 
 log = cmux_tui.log
 
@@ -201,6 +205,20 @@ def _where(t):
     return (space or where).strip(), tab.strip()
 
 
+def task_title(t, status, space):
+    """What the agent works on: a tab you named, else the session title the agent reports
+    (OpenCode: its session name), else the terminal title without OpenCode's "OC | " prefix,
+    else the space name."""
+    tab = _where(t)[1]
+    if tab and not tab.isdigit():
+        return tab
+    title = status.get("title") or t.get("title") or ""
+    for prefix in ("OC | ", "OC| "):
+        if title.startswith(prefix):
+            title = title[len(prefix):]
+    return title.strip() or space
+
+
 class HerdrAppBridge(cmux_tui.TuiBridge):
     """Same interface as bridge.Bridge; decisions, replies and activity as on cmux-tui
     (TuiBridge), keyed by herdr-core terminal address (t1)."""
@@ -291,9 +309,7 @@ class HerdrAppBridge(cmux_tui.TuiBridge):
                 norm = {"state": "idle" if status.get("state") == "done" else status.get("state"),
                         "extra": {"agent": app}}
                 act = self._activity(term, norm, report, live) if self.context else {}
-                tab = _where(t)[1]
-                title = (tab if tab and not tab.isdigit() else status.get("title")
-                         or t.get("title") or name)
+                title = task_title(t, status, name)
                 cwd = (t.get("foreground") or {}).get("cwd") or t.get("cwd")
                 out.append(self._screen(sid, ("terminal", term), name, title, {"cwd": cwd},
                                         norm if app else None, (st, label, fin, started), act,
@@ -323,4 +339,9 @@ class HerdrAppBridge(cmux_tui.TuiBridge):
             except (ValueError, AttributeError):
                 why = out.strip()
             return False, str(why or "herdr-app failed")[:60]
+        if sys.platform == "darwin":  # agent.focus doesn't raise the window over other apps
+            try:
+                self.run(["open", "-b", HERDR_BUNDLE], capture_output=True, timeout=3)
+            except (OSError, subprocess.SubprocessError):
+                pass
         return True, ""
