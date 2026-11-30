@@ -48,7 +48,7 @@ The LED shows the most urgent colour across all tabs. With the bridge gone (afte
 
 When an agent finishes, its tab shows YOUR TURN and a DONE card pops up (FAILED for a failed run). The deck jumps to that tab only if you're on the overview or haven't pressed a button for `DONE_JUMP_IDLE_S` (30 s), so it doesn't pull you off a screen you're reading. A request on screen is never covered by the card or the jump.
 
-The screen dims after `DIM_AFTER_S` (5 min) without a press, unless a request or a waiting agent is on the deck. A new request, a finish or a new wait wakes it.
+The screen stays at full brightness. To dim it after a while without a press, set `DIM_AFTER_S` (for example `300`, 5 min) in your board settings ([Configuration](configuration.md)); it never dims while a request or a waiting agent is on the deck, and a new request, a finish or a new wait wakes it.
 
 ## How the bridge decides
 

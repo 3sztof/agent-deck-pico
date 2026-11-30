@@ -68,11 +68,11 @@ DONE_LED = True
 DONE_JUMP_IDLE_S = 30
 
 # ---- hardware -----------------------------------------------------------------------------
-BACKLIGHT = 0.8  # 0.0 - 1.0
-# Dim the screen after this many seconds without a press or anything needing you (0 = never).
-# Never dims while a request or an agent waiting in its terminal is on the deck; a press,
-# a new request, a finish or a new wait wakes it.
-DIM_AFTER_S = 300
+BACKLIGHT = 1.0  # 0.0 - 1.0
+# Dim the screen after this many seconds without a press or anything needing you (0 = never,
+# the default: full brightness all the time). Never dims while a request or an agent waiting
+# in its terminal is on the deck; a press, a new request, a finish or a new wait wakes it.
+DIM_AFTER_S = 0
 DIM_LEVEL = 0.25
 
 # RGB LED, most urgent colour wins:

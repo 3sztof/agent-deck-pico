@@ -79,8 +79,8 @@ SHOW_IDLE = opt("SHOW_IDLE_WORKSPACES", True)
 BOOT_MIN_MS = opt("BOOT_MIN_MS", 1500) if opt("BOOT_SCREEN", True) else 0
 LED_ON = opt("LED", True)
 LED_LEVEL = opt("LED_BRIGHTNESS", 40)
-BACKLIGHT = opt("BACKLIGHT", 0.8)
-DIM_AFTER_MS = opt("DIM_AFTER_S", 300) * 1000
+BACKLIGHT = opt("BACKLIGHT", 1.0)
+DIM_AFTER_MS = opt("DIM_AFTER_S", 0) * 1000
 LED_WORKING = opt("LED_WORKING", True)
 LED_HOST_LOST = opt("LED_HOST_LOST", True)
 DONE_BREATHE_MS = opt("DONE_BREATHE_MS", 3000)  # an unseen finish breathes; 0 = steady

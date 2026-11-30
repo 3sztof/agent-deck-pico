@@ -34,6 +34,9 @@ DEFAULT_TIMEOUT_S = 120
 MAX_TIMEOUT_S = 600
 MAX_CONNECTIONS = 32
 DELIVERY_TIMEOUT_S = 5
+# How long the deck may be away (a board update pauses the bridge ~60 s, a replug takes a few
+# seconds) before a waiting request goes back to the agent's terminal.
+AWAY_GRACE_S = 20
 KINDS = ("p", "q", "x")
 
 
@@ -191,9 +194,10 @@ class Server:
     """Accepts hook connections on a background thread. Pending requests and per-terminal
     activity are read by the bridge's main thread (copies, under the lock)."""
 
-    def __init__(self, path=None, on_change=None, ready=lambda: True):
+    def __init__(self, path=None, on_change=None, ready=lambda: True, log=None):
         self.path = path or socket_path()
         self.on_change = on_change or (lambda: None)
+        self.log = log or (lambda *a: None)
         self.ready = ready  # False: no deck to ask, hooks get "pass" at once
         self.lock = threading.Lock()
         self.pending = {}  # rid -> Pending
@@ -262,8 +266,10 @@ class Server:
             p = Pending(msg, conn, now())
             with self.lock:
                 self.pending[p.rid] = p
+            self.log("request", p.rid, msg["agent"], msg["kind"], "session", msg["session"][:24],
+                     "terminal", msg["terminal"][:24])
             self.on_change()
-            self._wait(p, now)
+            self.log("request", p.rid, self._wait(p, now))
         except OSError:
             pass
         finally:
@@ -279,27 +285,33 @@ class Server:
                 pass
 
     def _wait(self, p, now):
-        """Until answered, withdrawn (hook hung up), past its timeout or the deck is gone."""
+        """Until answered, withdrawn (hook hung up), past its timeout or the deck is gone for
+        AWAY_GRACE_S. Returns why it ended, for the log."""
+        away = None
         while not p.closed.wait(0.25):
             with p.lock:
                 if p.answered:
                     continue
-                if p.left(now()) <= 0 or not self.ready():
+                t = now()
+                away = None if self.ready() else (away or t)
+                why = ("timed out" if p.left(t) <= 0 else
+                       "deck gone" if away and t - away >= AWAY_GRACE_S else None)
+                if why:
                     try:
                         p.conn.sendall(b'{"t": "pass"}\n')
                     except OSError:
                         pass
                     p.closed.set()
-                    return
-                r, _, _ = select.select([p.conn], [], [], 0)
-                if r:
-                    try:
-                        if not p.conn.recv(1, socket.MSG_PEEK):
-                            p.closed.set()
-                            return
-                    except OSError:
+                    return "passed to the terminal: " + why
+                try:
+                    r, _, _ = select.select([p.conn], [], [], 0)
+                    if r and not p.conn.recv(1, socket.MSG_PEEK):
                         p.closed.set()
-                        return
+                        return "withdrawn (answered in the terminal, or the agent went away)"
+                except (OSError, ValueError):  # ValueError: the socket was closed under us
+                    p.closed.set()
+                    return "withdrawn (connection error)"
+        return "answered on the deck" if p.answered else "closed"
 
     def record_activity(self, msg, now, prompts=3):
         if not msg["terminal"]:

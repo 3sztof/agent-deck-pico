@@ -295,3 +295,63 @@ def test_end_to_end_with_the_fake_core(tmp_path):
     w = {s["id"]: s for s in b.snapshot()["w"]}
     assert w["t1"]["s"] == tabs.RUN and w["t1"]["a"] == "claude"
     assert os.path.exists(core.path)
+
+
+# -- OpenCode's shared server: every session the plugin reports says the same terminal --
+
+def _report(tmp_path, sessions, now):
+    d = tmp_path / "reports"
+    d.mkdir(exist_ok=True)
+    (d / "server.json").write_text(json.dumps({"v": 1, "updated": now, "sessions": sessions}))
+
+
+def _ses(sid, state="busy", parent=None, terminal="t1", now=0.0, prompt=""):
+    s = {"id": sid, "parent": parent, "state": state, "started": now, "finished": 0,
+         "updated": now, "terminal": terminal}
+    if prompt:
+        s["activity"] = {"prompt": prompt, "tool": "", "reply": "", "at": now}
+    return s
+
+
+def _rec(t, *sids):
+    t["records"] = {s: {"app": "opencode", "state": "working"} for s in sids}
+    return t
+
+
+def test_reports_are_placed_by_herdr_records_not_the_plugin_terminal(tmp_path):
+    now = time.time()
+    # Both sessions claim t1 (the shared server started there); herdr knows ses_b is in t5.
+    _report(tmp_path, [_ses("ses_a", now=now, prompt="fix the build"),
+                       _ses("ses_b", now=now, prompt="write the notes"),
+                       _ses("ses_c", parent="ses_b", now=now)], now)
+    w = screens(hb([_rec(term("t1", state="working"), "ses_a"),
+                    _rec(term("t5", "sp5", "notes / 1", state="working"), "ses_b")]))
+    assert w["t1"]["u"] == "fix the build"
+    assert w["t5"]["u"] == "write the notes", "not on t1, where the plugin said"
+    assert w["t5"]["p"] == "2 active sessions", "its subagent counts with it"
+
+
+def test_a_session_herdr_has_not_seen_is_not_guessed(tmp_path):
+    now = time.time()
+    _report(tmp_path, [_ses("ses_x", now=now, prompt="mystery")], now)
+    w = screens(hb([_rec(term("t1", state="idle"), "ses_a")]))
+    assert w["t1"]["u"] == "", "no folder or plugin-terminal guesses"
+
+
+def test_opencode_requests_go_to_the_terminal_herdr_saw(tmp_path):
+    class P:
+        def __init__(self, session, agent="opencode", terminal="t1"):
+            self.created, self.answered = 1.0, False
+            self.req = {"kind": "p", "agent": agent, "terminal": terminal, "session": session,
+                        "tool": "bash", "text": "rm -rf build"}
+
+        def left(self, now):
+            return 60
+
+    b = hb([_rec(term("t1", state="working"), "ses_a"),
+            _rec(term("t5", "sp5", "notes / 1", state="blocked"), "ses_b")],
+           NoServer({"r1": P("ses_b"), "r2": P("ses_zzz"), "r3": P("cl", "claude", "t1")}))
+    w = screens(b)
+    assert [d["r"] for d in w["t5"]["d"]] == ["r1"], "OpenCode: by herdr's records"
+    assert [d["r"] for d in w["t1"]["d"]] == ["r3"], "Claude: its hook's terminal is right"
+    assert [d["r"] for d in w["?"]["d"]] == ["r2"], "unknown session: Other, never a guess"

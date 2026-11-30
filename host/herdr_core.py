@@ -229,6 +229,49 @@ class HerdrAppBridge(cmux_tui.TuiBridge):
         super().__init__(client=client or Client(), context=context, server=server)
         self.run = run
         self.finished = {}  # terminal -> (turn, when it finished) seen while the bridge ran
+        self.owner = {}  # OpenCode session id -> terminal, from herdr-core's status records
+        self._sessions = {}  # the reporter's sessions (parents of subagents), per snapshot
+
+    # -- which terminal a session runs in --
+    # OpenCode V2 runs one shared server for all its terminals (`opencode serve --service`);
+    # the agent-deck plugin runs in that server and inherits the HC_TERMINAL_ID of whichever
+    # terminal started it, so every session it reports says the same terminal (seen
+    # 2026-11-30: 15 sessions, all "t1"). herdr-core knows better: each terminal's `records`
+    # are keyed by the session ids its OpenCode reports. Sessions are placed by those.
+    def _learn_owners(self, terms):
+        for t in terms:
+            for sid in t.get("records") or {}:
+                if isinstance(sid, str) and sid.startswith("ses_"):
+                    self.owner[sid] = t["address"]
+
+    def _owner(self, session, sessions):
+        """The terminal of a session or of its nearest ancestor herdr-core knows, else None."""
+        seen = set()
+        while session and session not in seen:
+            if session in self.owner:
+                return self.owner[session]
+            seen.add(session)
+            session = (sessions.get(session) or {}).get("parent")
+        return None
+
+    def _place(self, req):
+        """OpenCode requests go where herdr-core saw their session, never by the plugin's
+        terminal alone (see _learn_owners). Unknown: None, the deck's "Other" screen."""
+        if req.get("agent") != "opencode":
+            return req["terminal"]
+        return self._owner(req.get("session"), self._sessions)
+
+    def _reports(self, now):
+        """OpenCode reporter files -> {terminal: report}, each session placed by herdr-core's
+        records (its own or an ancestor's), not by the terminal the plugin wrote."""
+        sessions = cmux_tui.session_reports.read(cmux_tui.session_reports.DIRECTORY, now)
+        self._sessions = sessions
+        bindings = {}
+        for sid in sessions:
+            owner = self._owner(sid, sessions)
+            if owner:
+                bindings[sid] = owner
+        return cmux_tui.session_reports.by_surface(sessions, bindings)
 
     def start(self, stop):
         threading.Thread(target=event_stream,
@@ -276,7 +319,9 @@ class HerdrAppBridge(cmux_tui.TuiBridge):
                  if isinstance(t, dict) and isinstance(t.get("address"), str)
                  and t.get("state", "live") == "live"
                  and (t.get("labels") or {}).get("herdr.space")]
+        self._learn_owners(terms)
         pending, live = self.server.snapshot()
+        self._sessions = {}  # _reports fills it; _place needs it for subagent sessions
         self.reports = (self._reports(now) if os.path.isdir(cmux_tui.session_reports.DIRECTORY)
                         else {})
         hide = [h.lower() for h in settings.HIDE_WORKSPACES]

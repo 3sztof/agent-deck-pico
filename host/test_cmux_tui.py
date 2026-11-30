@@ -379,7 +379,8 @@ def test_second_bridge_refuses_and_keeps_the_first_socket(live):
     assert os.path.exists(live.path)
 
 
-def test_deck_gone_releases_pending(live):
+def test_deck_gone_releases_pending(live, monkeypatch):
+    monkeypatch.setattr(approvals, "AWAY_GRACE_S", 0.5)
     up = [True]
     live.ready = lambda: up[0]
     t, out = run_hook({"hook_event_name": "PermissionRequest", "session_id": "s-1",
@@ -388,6 +389,26 @@ def test_deck_gone_releases_pending(live):
     up[0] = False
     t.join(3)
     assert not t.is_alive() and out.getvalue() == ""
+
+
+def test_a_short_deck_outage_keeps_the_request(live, monkeypatch):
+    # A board update pauses the bridge for about a minute and a replug for a few seconds;
+    # a request on the deck stays there through a short one (2026-11-30: a question vanished
+    # from the deck and had to be answered in the terminal).
+    monkeypatch.setattr(approvals, "AWAY_GRACE_S", 5)
+    up = [True]
+    live.ready = lambda: up[0]
+    t, _ = run_hook({"hook_event_name": "PermissionRequest", "session_id": "s-1",
+                     "tool_name": "Bash", "tool_input": {"command": "ls"}})
+    wait_pending(live)
+    up[0] = False
+    time.sleep(1)
+    up[0] = True
+    time.sleep(0.5)
+    assert t.is_alive() and live.snapshot()[0], "still on the deck"
+    for p in live.snapshot()[0].values():
+        p.conn.close()
+    t.join(3)
 
 
 def test_long_labels_are_rejected_not_cut():

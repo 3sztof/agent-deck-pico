@@ -254,7 +254,8 @@ class TuiBridge:
         self.context = context
         self.wake = threading.Event()
         self.turns = Turns()
-        self.server = server or approvals.Server(on_change=self.wake.set, ready=lambda: False)
+        self.server = server or approvals.Server(on_change=self.wake.set, ready=lambda: False,
+                                                 log=log)
         self.pending = {}  # rid -> (kind, questions) of the last snapshot
         self.shown = {}  # screen id -> (kind, id) of the last snapshot
         self.runs = {}  # terminal -> when the bridge first saw it working
@@ -414,6 +415,10 @@ class TuiBridge:
             return {}  # left over from another agent in this terminal
         return a
 
+    def _place(self, req):
+        """The terminal a request belongs to: the one its hook or plugin reported."""
+        return req["terminal"]
+
     def _decisions(self, pending, live, now):
         decs, known = {}, {}
         for rid, p in sorted(pending.items(), key=lambda kv: kv[1].created):
@@ -421,8 +426,9 @@ class TuiBridge:
             left = p.left(now)
             if left <= 0 or p.answered:
                 continue
+            where = self._place(req)
             d = {"r": rid, "k": req["kind"], "a": snap_text(req["agent"], 12), "left": left}
-            act = live.get(req["terminal"]) or {}
+            act = live.get(where) or {}
             if act.get("m") or act.get("u"):
                 d["c"] = snap_text(act.get("m") or "you: " + act["u"], 240)
             if req["kind"] == "p":
@@ -440,7 +446,7 @@ class TuiBridge:
                            "o": [snap_text(o["label"], 40) for o in q["options"]][:6]}
                           for q in qs]
                 known[rid] = ("q", qs)
-            decs.setdefault(req["terminal"] or "?", []).append(d)
+            decs.setdefault(where or "?", []).append(d)
         for v in decs.values():
             v.sort(key=lambda d: d["left"])
             del v[settings.MAX_DECISIONS:]

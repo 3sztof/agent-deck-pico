@@ -1,7 +1,7 @@
 # Agent Deck
 
 A small USB screen on your desk for the coding agents you run in [herdr](https://herdr.dev),
-[cmux](https://cmux.com) or cmux-tui, on macOS or Linux. It shows what every agent is doing,
+[cmux](https://cmux.com) or [cmux-tui](https://cmux.com/docs/tui), on macOS or Linux. It shows what every agent is doing,
 lights up when one needs you or has finished, and lets you allow, deny or answer an agent's
 request with its four buttons, without switching windows.
 
@@ -26,12 +26,16 @@ workspace.
   (320x240 screen, four buttons, RGB LED), and a USB data cable. No Wi-Fi is used.
 - Your agents running in one of these:
 
-  | Multiplexer | Runs on | Mode in the app |
+  | Multiplexer | Agent Deck works on | Mode in the app |
   |---|---|---|
   | [herdr](https://herdr.dev), the desktop app (recommended) | macOS, Linux | `herdr app` |
-  | herdr, the terminal multiplexer | Linux, macOS | `herdr (terminal)` |
+  | [herdr TUI](https://herdr.dev/tui/), the terminal multiplexer | Linux, macOS | `herdr (terminal)` |
   | [cmux](https://cmux.com), the app | macOS | `cmux app` |
-  | cmux-tui, the terminal version of cmux | Linux | `cmux-tui` |
+  | [cmux-tui](https://cmux.com/docs/tui), the terminal version of cmux | Linux, macOS | `cmux-tui` |
+
+  macOS and Linux are the tested platforms. herdr and cmux-tui also run on Windows, but Agent
+  Deck doesn't yet: its bridge talks to them over Unix sockets and checks file ownership in
+  ways Windows doesn't have. Windows support is not tested and would need work.
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
 - Linux only: `libayatana-appindicator` (for the tray icon) and Tk (for the setup window).

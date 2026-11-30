@@ -41,8 +41,8 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 | `DONE_JUMP_IDLE_S` | `30` | Away from the overview, a finish only jumps when no button was pressed for this long |
 | `DONE_LED` | `True` | Green (red for a failed run) while any shown tab has an unseen finish. Buttons or cmux acknowledgement clear it; removed tabs stop contributing. Amber for a waiting request wins |
 | `HOST_TIMEOUT_S` | `15` | Seconds without a message from the bridge before showing "host lost" |
-| `BACKLIGHT` | `0.8` | Screen brightness, 0.0 - 1.0 |
-| `DIM_AFTER_S` | `300` | Dim after this many seconds without a press (0 = never). Never while a request or a waiting agent is on the deck; presses, new requests, finishes and new waits wake it |
+| `BACKLIGHT` | `1.0` | Screen brightness, 0.0 - 1.0 |
+| `DIM_AFTER_S` | `0` | Dim after this many seconds without a press (0 = never: full brightness all the time). Never while a request or a waiting agent is on the deck; presses, new requests, finishes and new waits wake it |
 | `DIM_LEVEL` | `0.25` | Brightness while dimmed |
 | `LED` | `True` | RGB LED, most urgent first: amber request / waiting agent (blinks under 20 s left), red unseen failure, green unseen finish (breathing), dim blue working, slow red blink bridge gone. `False` = always off |
 | `LED_WORKING` | `True` | Dim blue while agents work and nothing needs you |
