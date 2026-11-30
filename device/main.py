@@ -362,11 +362,11 @@ def press(right):
     global dirty
     d = current()
     if d is None:
-        if screens[cur] is None:  # overview: X highlights the next row, Y opens it
-            if right:
-                open_tab(picked())
-            else:
+        if screens[cur] is None:  # overview: X opens the highlighted row (as X opens a tab
+            if right:              # on its own screen), Y highlights the next row
                 move_pick()
+            else:
+                open_tab(picked())
             return
         if right:
             scroll_reply()
@@ -629,7 +629,7 @@ def draw_overview():
     if not workspaces:
         return ("", "")
     more = len(workspaces) > 1
-    return (("next", T.dim) if more else "", ("open", T.info) if openable(sel) else "")
+    return (("open", T.info) if openable(sel) else "", ("next", T.dim) if more else "")
 
 
 def model_tag(w, x, y):

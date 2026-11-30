@@ -24,14 +24,16 @@ most; B next screen, hold for back"></p>
 
 | Button | Overview | Tab screen, nothing to answer | Tab screen with a request |
 |---|---|---|---|
-| **A** | jump to the tab that needs you most | home (overview) | home (overview) |
+| **A** | jump to the highlighted session's screen | home (overview) | home (overview) |
 | **B** | next screen (hold: back, repeats) | next screen (hold: back) | next screen (hold: back) |
-| **X** | - | open this tab in cmux | deny / deny plan / move to the next answer |
-| **Y** | - | scroll the agent's last reply (wraps to the top) | **hold** 0.6 s: allow once / approve plan; tap: pick or tick an answer |
+| **X** | open the highlighted session on your computer | open this tab on your computer | deny / deny plan / move to the next answer |
+| **Y** | highlight the next session (wraps) | scroll the agent's last reply (wraps to the top) | **hold** 0.6 s: allow once / approve plan; tap: pick or tick an answer |
 
 "Needs you most" means, in order: a request or an agent waiting in its terminal, an unseen failure, an unseen finish, a failure, a working tab, a finish. The hints on screen follow the buttons: `A home` / `A jump` and `next B` by the bottom pair, the action chips by the top pair. `NAV_BUTTONS = "top"` swaps the pairs.
 
-**Open in cmux** (X) selects the workspace, focuses the tab, flashes it and brings cmux to the front. The deck shows OPENED, or NOT OPENED with cmux's error. Use it for agents the deck can't answer (Codex, pi, "answer in the terminal") and to read a finished turn in full. The bridge only opens tabs from its last snapshot.
+On the overview a highlight starts on the session that needs you most; Y moves it down the rows and X opens that session.
+
+**Open** (X) brings the session to the front on your computer: in cmux it selects the workspace, focuses the tab, flashes it and raises cmux; in the herdr app it focuses the agent and raises Herdr. The deck shows OPENED and goes back to the overview, or NOT OPENED with the reason. Use it for agents the deck can't answer (Codex, pi, "answer in the terminal") and to read a finished turn in full. The bridge only opens sessions from its last snapshot; cmux-tui can't open one, so the deck hides the button there.
 
 ## States
 

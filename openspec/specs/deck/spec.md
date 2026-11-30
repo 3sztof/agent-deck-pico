@@ -45,8 +45,9 @@ the listed answers. It SHALL never send "always", "all tools" or a bypass mode.
 
 ### Requirement: Overview navigation
 
-On the overview, X SHALL move a highlight through the session rows and Y SHALL open the
-highlighted session on the computer; A jumps to its screen on the deck.
+On the overview, X SHALL open the highlighted session on the computer (as X opens a session
+on its own screen) and Y SHALL move the highlight through the session rows; A jumps to its
+screen on the deck.
 
 #### Scenario: Default highlight
 
@@ -56,8 +57,8 @@ highlighted session on the computer; A jumps to its screen on the deck.
 
 #### Scenario: Moving and opening
 
-- **WHEN** you press X twice, then Y
-- **THEN** the highlight moves down two rows (wrapping after the last), and Y asks the bridge
+- **WHEN** you press Y twice, then X
+- **THEN** the highlight moves down two rows (wrapping after the last), and X asks the bridge
   to open that session
 - **AND** the highlighted row is always drawn, even when the list overflows
 
