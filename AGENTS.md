@@ -18,6 +18,9 @@ quirks, recovery steps, the cmux socket and Feed API.
 - Two flows: users install the app and do everything from it (README, `tray/`); developers
   use `make` from a checkout (`docs/development.md`). A user-facing step must work from the
   app; keep the `make` target working too.
+- Features are planned in OpenSpec: `openspec/specs/` says how things work now,
+  `openspec/changes/<name>/` holds each planned change (proposal, specs, design, tasks).
+  Start new features with the openspec-propose skill; check `openspec list` for open work.
 - Use `docs/vendor/` as the API source of truth. Old blog posts often target the pre-1.29 API.
 - No board attached: say so; never claim on-device behaviour you did not observe.
 - Board attached: verify visuals with `make shot PAGE=<name>` (exact framebuffer PNG; look at

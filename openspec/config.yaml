@@ -1,0 +1,18 @@
+schema: spec-driven
+
+# Constraints an agent can't infer from the code. AGENTS.md and docs/kb/ have the rest.
+context: |
+  Device code (lib/, device/) is MicroPython on a Pico 2 W with ~520 KB RAM, not CPython:
+  no new dependencies, check RAM before adding buffers, verify with `make check`.
+  Two flows: users install the app and do everything from it; developers use `make` from a
+  checkout. Every user-facing step must work from the app; keep the `make` target working too.
+  The deck may only ever send allow once, deny, approve a plan keeping manual approvals, or
+  one of the listed answers. Never "always", "all tools" or bypass modes.
+  macOS and Linux are the tested platforms. Windows is not supported.
+  On-device behaviour is only claimed when observed on the board (make shot, device scripts).
+  Never put real workspace names, home paths, emails or tokens in specs; use made-up names.
+
+rules:
+  tasks:
+    - Every task that changes device or host behaviour names its test (pytest, node --test,
+      a device script or a make shot) and the docs/kb/ file to update with what was measured.

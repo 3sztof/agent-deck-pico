@@ -34,6 +34,15 @@ by `$CMUX_SOCKET_PASSWORD_FILE`, then the Keychain item the setup guide saves.
 Don't load the OpenCode plugin from the checkout and through the app (**Connect OpenCode**)
 at the same time: OpenCode would load it twice.
 
+## Planning with OpenSpec
+
+Features are planned with [OpenSpec](https://openspec.dev) (`npm install -g
+@fission-ai/openspec`). `openspec/specs/` describes how the deck, the bridge and the app
+behave now; each planned change is a folder in `openspec/changes/` with a proposal, spec
+changes, a design and a task list. `openspec list` shows open changes, `openspec validate
+--all --strict` checks them. The agent skills (`openspec-propose`, `-apply-change`,
+`-archive-change`, ...) are in `.agents/skills/` (and linked from `.claude/skills/`).
+
 ## Commands
 
 ```sh
