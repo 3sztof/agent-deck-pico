@@ -11,7 +11,7 @@ dependencies = [
     "mpremote==1.29.0",
     "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
     "pyobjc-framework-Security>=10; sys_platform == 'darwin'",
-    # Linux: pystray's AppIndicator backend (StatusNotifierItem: Waybar, Omarchy shell, KDE).
+    # Linux: pystray's AppIndicator backend (StatusNotifierItem: Waybar, KDE).
     # Needs the system's libayatana-appindicator (Arch: libayatana-appindicator).
     "pygobject>=3.50; sys_platform == 'linux'",
 ]

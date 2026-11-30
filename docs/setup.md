@@ -82,13 +82,13 @@ To get a container session on the deck, run the agent itself on the Mac and keep
 
 ## herdr and cmux-tui
 
-The app works with [herdr](https://herdr.dev) (Omarchy's agent multiplexer, also on macOS) and
+The app works with [herdr](https://herdr.dev) (an agent multiplexer for Linux and macOS) and
 cmux-tui (the terminal version of cmux, Linux). Neither has a password: their sockets are
 private to your user. Pick one with **Mode** in the menu, and a named session with **Mode >
 Session** (default: herdr's `default`, cmux-tui's `main`).
 
 **Automatic** mode uses the multiplexer the app runs in. Outside one, on Linux it picks herdr
-when `~/.config/herdr/herdr.sock` exists (Omarchy starts the herdr server at login), else
+when `~/.config/herdr/herdr.sock` exists (the herdr server is running), else
 cmux-tui when `$XDG_RUNTIME_DIR/cmux-tui-<uid>/` exists. On macOS it picks the cmux app, or
 herdr when cmux isn't installed. Set the mode by hand when you use cmux-tui on a machine that
 also has herdr, or herdr on a Mac with cmux.

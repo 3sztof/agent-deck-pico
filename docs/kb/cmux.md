@@ -281,7 +281,7 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
 
 ### Linux host with cmux-tui (2026-11-29)
 
-- Checked cmux-tui 0.1.0 (`7a0b00e`) on Omarchy. `cmux --json session current snapshot`
+- Checked cmux-tui 0.1.0 (`7a0b00e`) on Arch Linux. `cmux --json session current snapshot`
   returned two workspaces and two terminal tabs. Join `tab.pane_id` → `pane.screen_id` →
   `screen.workspace_id` for grouping. The session socket is available as `$CMUX_TUI_SOCKET`.
 - `cmux --json agent list` and `cmux --json attention list` both worked but were empty in
@@ -314,7 +314,7 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
   synthetic Claude events through `host/agent_hook.py` got `allow`, AskUserQuestion
   `updatedInput.answers`, ExitPlanMode `setMode default`; "always" was refused with
   `mode`. Not yet tested with a real Claude or OpenCode process, or with the board.
-- "open" does nothing visible (2026-11-29, reported on the user's Omarchy, then measured on
+- "open" does nothing visible (2026-11-29, reported on the user's Arch Linux, then measured on
   `cmux server start --session deck-dev --ephemeral` with a real `cmux attach` client in a
   120x30 pty, screen rendered with pyte). `workspace.focus`, `tab.focus` and `pane.focus` all
   answered ok and flipped `workspaces[].focused` in the snapshot. The attached TUI client
@@ -330,7 +330,7 @@ Measured on cmux with omp, pi and OpenCode tabs side by side in one workspace.
   `workspace focus` switched the attached client's view.
 - `notification.ack` with our client id added it to `read_by`, but `unread` stayed true.
   The bridge doesn't ack; a tab stays "your turn" until you read it in cmux-tui.
-- Tray on Hyprland/Omarchy (2026-11-29): pystray's default was the X11 backend. With
+- Tray on Arch Linux with Hyprland (2026-11-29): pystray's default was the X11 backend. With
   PyGObject in the venv and `PYSTRAY_BACKEND=appindicator`, an icon registered with the
   shell's `org.kde.StatusNotifierWatcher`. The system Python had no Tk (`libtk8.6.so`
   missing), so the setup guide window needs `pacman -S tk`.

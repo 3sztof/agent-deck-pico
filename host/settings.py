@@ -4,7 +4,7 @@
 # override both: `bridge.py --help`. No secrets here; committed.
 
 # Which multiplexer: "cmux-app" (the macOS app), "cmux-tui" or "herdr" (Linux terminal
-# multiplexers; herdr is Omarchy's). None = the one the bridge runs in ($CMUX_TUI_SOCKET,
+# multiplexers). None = the one the bridge runs in ($CMUX_TUI_SOCKET,
 # $HERDR_ENV), else on Linux herdr when ~/.config/herdr/herdr.sock exists, else cmux-tui when
 # $XDG_RUNTIME_DIR/cmux-tui-<uid> exists, else the app.
 BACKEND = None

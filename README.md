@@ -29,12 +29,12 @@ workspace.
   | Multiplexer | Runs on | Mode in the app |
   |---|---|---|
   | [cmux](https://cmux.com), the app | macOS | `cmux app` |
-  | [herdr](https://herdr.dev) (Omarchy ships it) | Linux, macOS | `herdr` |
+  | [herdr](https://herdr.dev) | Linux, macOS | `herdr` |
   | cmux-tui, the terminal version of cmux | Linux | `cmux-tui` |
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app.
 - Linux only: `libayatana-appindicator` (for the tray icon) and Tk (for the setup window).
-  On Arch: `sudo pacman -S libayatana-appindicator tk`. Omarchy already has the first one.
+  On Arch: `sudo pacman -S libayatana-appindicator tk`.
 
 ## Get started
 

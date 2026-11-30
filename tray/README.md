@@ -20,7 +20,7 @@ it doesn't need a checkout. From a checkout, `make tray-install` does the same.
 
 Only one program can use the board's port: don't run `make deck` while the app runs.
 
-On Linux the icon uses the panel's StatusNotifierItem tray (Omarchy, Waybar, KDE) and needs
+On Linux the icon uses the panel's StatusNotifierItem tray (Waybar, KDE, GNOME with the AppIndicator extension) and needs
 the system's `libayatana-appindicator`; the setup guide window needs Tk (Arch: `sudo pacman -S
 libayatana-appindicator tk`). You need access to the board's serial port (Arch: group `uucp`,
 see [docs/setup.md](../docs/setup.md#herdr-and-cmux-tui)).

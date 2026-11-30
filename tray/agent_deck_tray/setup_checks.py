@@ -108,7 +108,7 @@ def tui_running(path=None, connect=None):
 
 
 def herdr_running(path=None, connect=None):
-    """herdr (Linux, Omarchy): the session socket the bridge uses answers."""
+    """herdr: the session socket the bridge uses answers."""
     import herdr
 
     path = path or herdr.socket_path()
@@ -117,7 +117,7 @@ def herdr_running(path=None, connect=None):
         (connect or (lambda p: herdr.Client(p).ping()))(path)
     except (OSError, RuntimeError, ValueError) as e:
         return Check(False, title, "{}: {}".format(path, e),
-                     "Start herdr (`herdr`; Omarchy starts its server at login). For another "
+                     "Start herdr (`herdr`, or `herdr server`). For another "
                      "session choose it in the menu: Mode > Session.")
     return Check(True, title, path)
 

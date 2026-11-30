@@ -155,7 +155,7 @@ tui-check: ## cmux-tui: session socket, agents, hook providers and the deck's in
 	@{ test -f ~/.config/opencode/plugins/agent-deck/index.js || grep -qs 'agent-deck-pico/opencode\|opencode-agent-deck' ~/.config/opencode/opencode.json*; } && echo "opencode   agent-deck plugin installed (approve + context)" || echo "opencode   agent-deck plugin missing: agent-deck connect opencode"
 	@ls -l /dev/ttyACM* 2>/dev/null; id -nG | grep -qw uucp || echo "serial: $$USER is not in uucp (docs/setup.md, Linux)"
 
-# herdr (Linux, Omarchy's multiplexer): same agent-deck hook and plugin as cmux-tui.
+# herdr: same agent-deck hook and plugin as cmux-tui.
 HERDR_SESSION ?= default
 
 herdr-check: ## herdr: session, agents, herdr's own integrations and the deck's

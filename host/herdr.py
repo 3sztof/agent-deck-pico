@@ -1,4 +1,4 @@
-"""herdr backend for the bridge (Linux, Omarchy's agent multiplexer; docs/kb/herdr.md).
+"""herdr backend for the bridge (herdr, the agent multiplexer; docs/kb/herdr.md).
 
 herdr serves newline JSON on a per-session Unix socket, one request per connection:
 `{"id", "method", "params"}` -> `{"id", "result"}` or `{"id", "error": {code, message}}`.

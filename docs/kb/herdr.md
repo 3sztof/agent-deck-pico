@@ -1,8 +1,8 @@
 # herdr
 
-[herdr](https://herdr.dev) is the terminal multiplexer for coding agents that Omarchy ships
-and starts at login (`herdr server`). The bridge's backend is `host/herdr.py`. Measured on
-herdr 0.9.5 (protocol 22) on Omarchy, 2026-11-29, against an isolated test session
+[herdr](https://herdr.dev) is a terminal multiplexer for coding agents (Linux, macOS); its
+server runs as `herdr server`. The bridge's backend is `host/herdr.py`. Measured on
+herdr 0.9.5 (protocol 22) on Arch Linux (Hyprland), 2026-11-29, against an isolated test session
 (`herdr --session deck-dev server`). The user's default session was only read, never written.
 
 ## Socket API
