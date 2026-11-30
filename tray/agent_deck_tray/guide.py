@@ -17,7 +17,7 @@ The password field is cleared after saving; the password is never shown or logge
 import subprocess
 import sys
 
-from agent_deck_tray import board, instance, integrations, keychain, paths, setup_checks
+from agent_deck_tray import board, instance, integrations, keychain, macos, paths, setup_checks
 
 INTRO = ("Agent Deck runs the bridge between cmux and the board. cmux only lets programs "
          "started outside it use its control socket in password mode, so the first two steps "
@@ -68,7 +68,8 @@ class Guide:
         from agent_deck_tray import mode
 
         self.ttk = ttk
-        self.root = tk.Tk()
+        self.root = tk.Tk(className="Agent Deck")
+        macos.dock_identity()  # the Dock shows "Agent Deck", not "Python 3.14"
         self.root.title("Agent Deck setup")
         self.root.geometry("640x640")
         self.version = board.version()

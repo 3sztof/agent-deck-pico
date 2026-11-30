@@ -29,6 +29,7 @@ from agent_deck_tray import (
     icons,
     integrations,
     keychain,
+    macos,
     mode,
     paths,
     setup_checks,
@@ -181,6 +182,9 @@ class TrayApp:
             if key != self.key:
                 self.key = key
                 self.icon.icon = icons.tray_icon(lv, self.dark, board=connected)
+                # macOS: replace pystray's flat PNG with a template image that matches the
+                # other menu bar icons (pystray's setter above runs first, on this thread)
+                macos.set_status_image(self.icon, lv, connected)
             self.icon.title = "Agent Deck: " + status.summary(self.state)
             self.icon.update_menu()
         except Exception:

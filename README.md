@@ -33,6 +33,10 @@ workspace.
   | [cmux](https://cmux.com), the app | macOS | `cmux app` |
   | [cmux-tui](https://cmux.com/docs/tui), the terminal version of cmux | Linux, macOS | `cmux-tui` |
 
+  What each one can do on the deck: [the feature matrix](docs/setup.md#what-works-in-each-mode).
+  [T3 Code](https://t3.codes) support is planned (status and questions; approvals stay in
+  T3 Code).
+
   macOS and Linux are the tested platforms. herdr and cmux-tui also run on Windows, but Agent
   Deck doesn't yet: its bridge talks to them over Unix sockets and checks file ownership in
   ways Windows doesn't have. Windows support is not tested and would need work.

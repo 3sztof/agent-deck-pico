@@ -138,18 +138,44 @@ clears once you look at it in herdr.
 
 ## What works in each mode
 
-| | herdr app (macOS, Linux) | herdr (Linux, macOS) | cmux app (macOS) | cmux-tui (Linux) |
-|---|---|---|---|---|
-| Status, "needs you", "your turn" | yes | yes | yes | yes |
-| Approve / deny, questions | Claude Code and OpenCode, through the agent-deck hook and plugin | same as the herdr app | most agents, through cmux's hooks | same as the herdr app |
-| Plans (Claude Code) | yes | yes | yes | yes |
-| Your prompt, the running tool, the last reply | Claude Code, OpenCode | Claude Code, OpenCode | Claude Code, OpenCode (with the plugin), Pi, Codex | Claude Code, OpenCode |
-| Model name | yes | yes | yes | yes |
-| "open" button (X) | focuses the agent in the herdr window (`herdr-app do agent.focus`) | switches the herdr window to the pane | selects the tab and raises the cmux window | hidden: cmux-tui can't switch an attached window |
-| "your turn" clears when | you look at the agent in herdr | you look at the pane in herdr | you look at the tab in cmux | you read the tab's notification in cmux-tui |
-| Setup | Connect Claude Code / OpenCode | same as the herdr app | socket password, cmux hooks | same as the herdr app |
+T3 Code is planned, not built yet: its column is what the plan below would give.
+
+| | herdr app (macOS, Linux) | herdr (Linux, macOS) | cmux app (macOS) | cmux-tui (Linux, macOS) | T3 Code (planned) |
+|---|---|---|---|---|---|
+| A deck screen is | an agent terminal | an agent pane | an agent tab | an agent tab | a thread |
+| Status, "needs you", "your turn" | yes | yes | yes | yes | yes |
+| Approve / deny (allow once) | Claude Code and OpenCode, through the agent-deck hook and plugin | same as the herdr app | most agents, through cmux's hooks | same as the herdr app | no: answer in T3 Code or on its phone app |
+| Questions with listed answers | Claude Code and OpenCode | same as the herdr app | most agents | same as the herdr app | yes, every agent |
+| Plans (Claude Code) | yes | yes | yes | yes | no: shown as "needs you" |
+| Your prompt, the running tool, the last reply | Claude Code, OpenCode | Claude Code, OpenCode | Claude Code, OpenCode (with the plugin), Pi, Codex | Claude Code, OpenCode | every agent: your prompt and the last reply |
+| Model name | yes | yes | yes | yes | yes |
+| "open" button (X) | focuses the agent in the herdr window (`herdr-app do agent.focus`) | switches the herdr window to the pane | selects the tab and raises the cmux window | hidden: cmux-tui can't switch an attached window | hidden at first |
+| "your turn" clears when | you look at the agent in herdr | you look at the pane in herdr | you look at the tab in cmux | you read the tab's notification in cmux-tui | the thread settles in T3 Code |
+| Setup | Connect Claude Code / OpenCode | same as the herdr app | socket password, cmux hooks | same as the herdr app | approve Agent Deck once in T3 Code (see below) |
 
 The cmux-tui gap is in cmux-tui 0.1.0 (`7a0b00e`): its API has no operation that moves an
 attached window ([kb](kb/cmux.md#linux-host-with-cmux-tui-2026-11-29)). So on cmux-tui the
 deck shows no "open" button and the tray's agent rows are greyed out; switch tabs in cmux-tui
 yourself.
+
+### T3 Code (planned)
+
+[T3 Code](https://t3.codes) runs Claude Code, Codex, OpenCode, Cursor and others behind one
+local server; its desktop, web and phone apps are clients of that server. The plan is to read
+it over its MCP endpoint (`https://<host>/mcp`), the way its "outside agents" do: thread
+status and its events feed for turns, approvals and questions. Checked against T3 Code's docs
+and source (`pingdotgg/t3code`), 2026-11-30; nothing of it runs here yet.
+
+- **Questions, yes.** The MCP tool `t3_pending_request` answers a pending question with its
+  listed options, so the deck can too.
+- **Approvals, no.** The same tool "cannot approve a permission request", and no MCP tool
+  can. The only way is T3 Code's own client API (`runtime-request.respond`), which needs a
+  session with the `orchestration:operate` scope. That scope also lets its holder run
+  commands as your user, more than Agent Deck asks for anywhere else, so the deck shows a
+  waiting approval as "needs you" and you answer it in T3 Code or on your phone.
+- **Few approvals by default.** New T3 Code threads start in **Full access**, which never asks.
+  In **Supervised** or **Auto-accept edits**, approvals show on the deck as "needs you".
+- **Read-only access.** Agent Deck would sign in to `/mcp` with T3 Code's **Read only** access
+  level for status, plus answering questions (which T3 Code allows read-only agents to do in
+  their own thread only; [INFERENCE: whether an outside client may answer another thread's
+  question at that level needs checking against a running server]).

@@ -56,7 +56,7 @@ def app_path():
     return Path.home() / "Applications" / (NAME + ".app")
 
 
-def desktop_entry(cmd, autostart=False):
+def desktop_entry(cmd, autostart=False, icon=None):
     """A freedesktop.org desktop entry that runs cmd."""
     def quote(a):
         if not any(c in a for c in " \t\n\"'\\><~|&;$*?#()`"):
@@ -67,6 +67,8 @@ def desktop_entry(cmd, autostart=False):
              "Comment=USB status deck for your coding agents",
              "Exec=" + " ".join(quote(a).replace("%", "%%") for a in cmd),
              "Terminal=false", "Categories=Utility;Development;"]
+    if icon:
+        lines.append("Icon=" + str(icon))
     if autostart:
         lines += ["X-GNOME-Autostart-enabled=true", "NoDisplay=true"]
     return "\n".join(lines) + "\n"
@@ -123,11 +125,30 @@ def info_plist(version):
     })
 
 
-def write_app(version, path=None, cmd=None):
+def icon_png():
+    """Linux: the app icon for launchers, in the user's icon theme folder."""
+    return _xdg("XDG_DATA_HOME", ".local/share") / "icons" / "hicolor" / "512x512" / "apps" / (
+        LABEL + ".png")
+
+
+LSREGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/"
+              "LaunchServices.framework/Support/lsregister")
+
+
+def write_app(version, path=None, cmd=None, register=True):
     if not MAC:
         path = path or app_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(desktop_entry(cmd or start_command()))
+        icon = None
+        try:
+            from agent_deck_tray.icons import app_icon
+
+            icon = icon_png()
+            icon.parent.mkdir(parents=True, exist_ok=True)
+            app_icon(512).save(icon)
+        except Exception:
+            icon = None  # the entry still works, with the launcher's default icon
+        path.write_text(desktop_entry(cmd or start_command(), icon=icon))
         return path
     path = path or app_path()
     contents = path / "Contents"
@@ -139,15 +160,24 @@ def write_app(version, path=None, cmd=None):
                                                      (cmd or start_command())) + "\n")
     launcher.chmod(0o755)
     try:
-        from agent_deck_tray.icons import app_icon
+        from agent_deck_tray.icons import write_icns
 
-        app_icon(1024).save(contents / "Resources" / "AgentDeck.icns")
+        write_icns(contents / "Resources" / "AgentDeck.icns")
     except Exception:
         pass  # the bundle still works, with a generic icon
+    if register:  # Finder and Spotlight cache bundle icons: make them read the new one
+        os.utime(path)
+        try:
+            subprocess.run([LSREGISTER, "-f", str(path)], capture_output=True, timeout=10,
+                           check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
     return path
 
 
 def remove_app():
+    if not MAC:
+        icon_png().unlink(missing_ok=True)
     p = app_path()
     if p.is_dir():
         shutil.rmtree(p)
