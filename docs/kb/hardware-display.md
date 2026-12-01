@@ -54,3 +54,14 @@
   duty units (host test). On the board `completion_test.py` saw more than 3 distinct green
   levels in 1.5 s, all between 1 and 40. [INFERENCE] With linear PWM the dim end of the
   breath looks shorter than the bright end; a gamma curve would even it out if it bothers.
+
+## Stack depth behind the display, for the case (2026-12-01)
+
+- Measured: 13 mm from the back of the Display Pack's PCB to the top of the Pico 2 W's
+  micro-USB socket (female header + male header plastic + Pico PCB + socket). The case's
+  `usb_depth` uses it; the female header works out at 6.7 mm, not the 8.5 mm of a standard
+  tall header.
+- The tallest part on the Pico's back is the JST-SH debug socket of a Pico 2 W with headers,
+  mid-board just below the chip: 4.25 mm by Raspberry Pi's 3-pin debug connector spec
+  (BM03B-SRSS-TB); a forum measurement says 4.1 mm. It sits above the 2.8 mm USB socket, so
+  it sets the back's depth (`debug_h`, with 0.8 mm air).

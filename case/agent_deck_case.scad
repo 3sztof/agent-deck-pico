@@ -45,13 +45,17 @@ active_cy = -1.80;         // [CHECK on the first front print] active area below
 switch_top = 1.50;         // [ASSUMED] switch plunger top above the PCB face
 
 // Behind it (Pico 2 W datasheet; headers standard 2.54 mm parts).
-female_hdr = 7.0;          // Pimoroni: 11 mm overall = glass + PCB + this. If the back won't
-                           // close over the Pico, your header is taller: try 8.5
+usb_depth = 13.0;          // MEASURED 2026-12-01: Display Pack PCB back to the top of the
+                           // Pico's micro-USB socket (headers + Pico + socket)
+usb_h = 2.8;               // micro-USB socket height on the Pico
+debug_h = 4.25;            // JST-SH debug socket (BM03B-SRSS-TB, Raspberry Pi debug connector
+                           // spec) on a Pico 2 W with headers: the tallest part, mid-board
 male_spacer = 2.5;         // [ASSUMED] male header plastic on the Pico
 pico_w = 21.0;
 pico_h = 51.0;
 pico_t = 1.0;
-pico_parts = 3.2;          // [ASSUMED] tallest part on the Pico's underside (micro-USB)
+female_hdr = usb_depth - usb_h - pico_t - male_spacer;   // 6.7: what the measurement leaves
+pico_parts = max(usb_h, debug_h);   // tallest part on the Pico's back
 usb_at_top = false;        // the LED and X/Y are at the top, so the Pico's micro-USB is at
                            // the BOTTOM (as on the deck today); true if yours is the other way
 usb_overhang = 1.3;        // micro-USB past the Pico's edge
@@ -76,7 +80,8 @@ boss_d = 8.0;              // screw bosses in the back
 
 // M3x4x5 brass heat-set inserts (4 mm long, 5 mm outer).
 insert_d = 4.4;            // the insert melts in to 5 mm
-insert_depth = 4.5;        // 4 mm insert + 0.5 mm for the plastic it pushes ahead
+insert_depth = 5.0;        // 4 mm insert + 1 mm for the plastic it pushes ahead
+post_h = 2.0;              // the front's insert posts reach this far into the back
 lock_depth = 6.5;          // side inserts: deeper, so an M3x6 or an M3x8 both fit
 screw_d = 3.4;
 head_d = 6.2;              // M3 socket or button head
@@ -131,7 +136,7 @@ floor_z = pico_z - pico_parts - 0.8 - floor_t;   // outside of the back's floor
 back_depth = -floor_z;
 screw_x = in_w / 2 + side_margin / 2;
 screw_pos = [for (sx = [-1, 1], sy = [-1, 1]) [sx * screw_x, sy * (in_h / 2 - 5)]];
-counterbore = back_depth + (insert_depth - 1) - screw_len;   // head seat depth in the floor
+counterbore = back_depth - post_h + (insert_depth - 1) - screw_len;   // head seat depth in the floor
 lock_y = -6;
 lock_z = floor_z + 6;
 usb_end = usb_at_top ? 1 : -1;
@@ -147,7 +152,7 @@ web = min(btn_y - cap_hole[1] / 2 - (active_cy + active_h / 2 + 0.3),
           (btn_y - cap_hole[1] / 2) - (-(active_cy - active_h / 2 - 0.3)));
 assert(web >= 0.6, str("only ", web, " mm of plate between a button hole and the screen window"));
 assert((side_margin - insert_d) / 2 >= 1.8, "too little plastic around the inserts");
-assert(face_z - insert_depth >= 1.0, "inserts break through the face");
+assert(face_z + post_h - insert_depth >= 2.0, "too little plastic between the inserts and the face");
 assert(counterbore >= 1.0 && counterbore <= back_depth - 4,
        str("screw_len ", screw_len, " doesn't fit: counterbore ", counterbore));
 assert(pocket_w / 2 < in_w / 2 - 3, "button pocket leaves no corner to clamp the PCB");
@@ -206,7 +211,14 @@ module boards() {
 // ------------------------------------------------------------------------ front
 module front() {
     difference() {
-        soft_box(out_w, out_h, face_z, r_out, edge_front, bottom = false);
+        union() {
+            soft_box(out_w, out_h, face_z, r_out, edge_front, bottom = false);
+            // posts for the inserts, into the back: the insert sits deep, clear of the face
+            intersection() {   // inside the back's walls
+                for (p = screw_pos) translate([p[0], p[1], -post_h]) cylinder(d = boss_d, h = post_h + 0.01);
+                translate([0, 0, -post_h]) rbox(out_w - 2 * shell - 0.6, out_h - 2 * shell - 0.6, post_h + 0.01, r_out - shell - 0.3);
+            }
+        }
         translate([0, 0, -0.01]) rbox(in_w, in_h, pcb_t + 0.01, pcb_r + fit);   // the PCB
         // the glass, full width, with its air gap
         translate([0, 0, pcb_t - 0.01]) rbox(in_w, glass_h + 2 * fit, plate_under - pcb_t + 0.01, 1);
@@ -221,7 +233,7 @@ module front() {
         }
         for (b = btns) translate([b[0], b[1], plate_under - 0.01]) stadium(cap_hole, face + 0.02);
         translate([led_xy[0], led_xy[1], pcb_t - 0.01]) cylinder(d = led_hole, h = face_z);
-        for (p = screw_pos) translate([p[0], p[1], -0.01]) cylinder(d = insert_d, h = insert_depth);
+        for (p = screw_pos) translate([p[0], p[1], -post_h - 0.01]) cylinder(d = insert_d, h = insert_depth);
     }
 }
 
@@ -250,10 +262,18 @@ module back() {
                 }
             }
             // screw bosses, joined to the side walls
-            for (p = screw_pos) translate([p[0], p[1], floor_z + 0.5]) cylinder(d = boss_d, h = back_depth - 0.5);
+            intersection() {   // trimmed to the outside, so they don't bulge through the edge
+                for (p = screw_pos) translate([p[0], p[1], floor_z + 0.5]) cylinder(d = boss_d, h = back_depth - post_h - 0.5);
+                translate([0, 0, floor_z]) soft_box(out_w, out_h, back_depth, r_out, edge_back, top = false);
+            }
             // blocks for the stand's side inserts
             for (sx = [-1, 1]) translate([sx * (out_w / 2 - shell - (lock_depth + 1.4) / 2), lock_y, lock_z])
                 cube([lock_depth + 1.4 + 0.02, 9, 9], center = true);
+        }
+        // room for the front's insert posts (through the rim)
+        intersection() {
+            for (p = screw_pos) translate([p[0], p[1], -post_h - 0.2]) cylinder(d = boss_d + 2 * 0.3, h = post_h + 0.3);
+            translate([0, 0, -post_h - 0.3]) rbox(inner_w, inner_h, post_h + 0.5, r_out - shell);
         }
         // case screws: clearance, and a counterbore sized for screw_len
         for (p = screw_pos) {
@@ -264,8 +284,10 @@ module back() {
             rotate([0, -sx * 90, 0]) cylinder(d = insert_d, h = lock_depth);
         // USB: a notch through the end wall at the Pico's level, open to the floor
         // (sized from the plug: its body slides in until it meets the Pico's receptacle)
-        translate([-(plug_w + 1) / 2, usb_at_top ? inner_h / 2 - 1 : -out_h / 2 - 1, floor_z - 0.01])
-            cube([plug_w + 1, shell + 2 + 0.02, (pico_z - 1.4 + plug_t / 2 + 0.6) - floor_z]);
+        // and runs in to the receptacle's mouth, through the floor under it
+        usb_notch_l = out_h / 2 + 1 - (pico_h / 2 + usb_overhang);
+        translate([-(plug_w + 1) / 2, usb_at_top ? out_h / 2 + 1 - usb_notch_l : -out_h / 2 - 1, floor_z - 0.01])
+            cube([plug_w + 1, usb_notch_l, (pico_z - 1.4 + plug_t / 2 + 0.6) - floor_z]);
         // BOOTSEL: a slot over the Pico's button, for a paperclip
         translate([0, usb_end * (pico_h / 2 - bootsel_from_usb), floor_z - 0.01])
             hull() for (dx = [-3, 3]) translate([dx, 0, 0]) cylinder(d = 2.2, h = floor_t + 0.02);

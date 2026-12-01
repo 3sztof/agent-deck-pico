@@ -103,16 +103,18 @@ the cable leaves.
 ## Before printing everything
 
 The design follows Pimoroni's PIM580 drawing, but a few values are not on it and are marked
-`[ASSUMED]` in the SCAD file (the LCD module's thickness, the switch height, the female header
-height, the micro-USB plug's size). Print the front and the buttons first, fit them on your
+`[ASSUMED]` in the SCAD file (the LCD module's thickness, the switch height, the micro-USB
+plug's size). The depth behind the board is measured: 13 mm from the back of the Display
+Pack's PCB to the top of the Pico's micro-USB socket (`usb_depth`). Print the front and the buttons first, fit them on your
 board, and check:
 
 - the screen window lines up with the active area (`active_cy` moves it up or down);
 - the buttons click with the caps in (cap height follows `switch_top`);
 - the LED shows through its hole.
 
-Then print the back and the stand. If the back won't close over the Pico, your header is
-taller: set `female_hdr = 8.5`.
+Then print the back and the stand. If your headers differ, measure that depth on your
+board and set `usb_depth`. The back leaves room for the JST debug socket that a Pico 2 W
+with headers has in the middle of its back (`debug_h`, 4.25 mm).
 
 ## Changing the design
 
