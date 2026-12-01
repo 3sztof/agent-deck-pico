@@ -1,9 +1,10 @@
 // Agent Deck case: Pimoroni Pico Display Pack 2.0 (PIM580) on a Raspberry Pi Pico 2 W.
 //
-//   front    face plate: screen window, button holes, LED hole; 4 M3x4x5 heat-set inserts
+//   front    face plate: screen window, 4 flex-tab buttons, LED hole; 4 M3x4x5 heat-set inserts
 //   back     shell: 4 M3 screws through it into the front; USB notch, BOOTSEL slot; 2 more
 //            inserts in its sides for the stand
-//   buttons  4 printed stadium caps with X / Y / A / B engraved on top (print flange down)
+//   tab_test the front's top strip only (X, Y, the LED): print it first and press the tabs on
+//            the board before printing the whole front
 //   stand    cradle tilted back by `tilt` with a lip under the deck, on a wide base you screw
 //            or glue to the desk; 2 M3 screws through its cheeks lock the deck in
 //   cable_bar  slides into a dovetail under the stand from the back and closes the cable's
@@ -22,7 +23,7 @@
 // Render: make case   (every part into case/stl/, the views into case/img/, mesh checks), or
 //         openscad -D 'part="front"' -o front.stl case/agent_deck_case.scad
 
-part = "assembly";   // front | back | back_snap | buttons | stand | stand_snap | stand_plain |
+part = "assembly";   // front | tab_test | back | back_snap | stand | stand_snap | stand_plain |
                      // stand_plain_snap | cable_bar | assembly | assembly_snap | snap_detail |
                      // assembly_cut | exploded | section
 
@@ -88,19 +89,25 @@ screw_d = 3.4;
 head_d = 6.2;              // M3 socket or button head
 screw_len = 16;            // the 4 case screws: M3 x 16
 
-// Buttons and LED.
-// Stadium caps, wider across (X) than tall (Y): a round cap can't grow, the bottom pair sits
-// 3.3 mm from the screen window (2026-11-30: a 6 mm round cap left 0.05 mm of plate).
-// The holes are the fixed size; the caps are the holes minus cap_clear. Printed 2026-12-01:
-// 0.5 mm and then 0.8 mm both slid through but too snugly to follow the switch's return,
-// so 1.4 (only the caps change: reprint them, not the front).
-cap_hole = [7.5, 5.3];     // across, and up the screen (what the 0.6 mm web to the window allows)
-cap_clear = 1.4;           // hole minus cap, total: 0.7 mm a side
-cap_w = cap_hole[0] - cap_clear;
-cap_h = cap_hole[1] - cap_clear;
-cap_proud = 1.0;           // the cap stands out of the face by this much
-flange = [10.0, 2.6, 1.1]; // oblong flange under the plate, inside the button strip: wider
-                           // than the hole, its depth limited by the strip (1.8 mm over the glass)
+// Buttons: flex tabs in the face plate (2026-12-01; separate caps bound in their holes:
+// the hole, the cap and its height over the switch all had to fit to a fraction of a mm).
+// Each tab is a tongue cut free on three sides, running sideways along the button strip from
+// a root near the deck's side to a tip near the middle, thinned from below, with a nub under
+// it over the switch. Pressing bends the tongue; nothing slides, so there is no fit to file.
+// Tolerant of the switch height: a tab that's 0.1-0.4 mm preloaded by the switch still
+// works, because the tab's spring force at that preload stays under the switch's
+// actuation force (flex_k below): it bends, the switch doesn't fire.
+flex_t = 0.6;              // tongue thickness: 3 layers at 0.2 (the plate is `face`, 1.2)
+flex_w = 4.2;               // across the strip (y); centred flex_dy outside the switch
+flex_dy = 0.6;             //   (away from the screen: the window side keeps its web)
+flex_tip_x = 3.0;           // |x| of the tip, by the LED / the middle
+flex_root_x = 16.8;         // |x| of the root, over the PCB's corner, inside the screw posts
+flex_slot = 0.8;            // the cut round the tongue: 2 perimeters wide, nothing to file
+flex_relief = 0.8;         // air under the tongue where the plate is solid below it
+nub_d = 2.4;               // the nub under the tongue, centred on the switch
+nub_gap = 0.15;            // nub tip over the switch's plunger, at rest
+label_depth = 0.4;         // X / Y / A / B engraved on the tab over its nub (2 layers)
+label_size = 2.6;
 led_hole = 2.4;            // through the plate; a dab of clear glue makes a lens
 
 // Stand.
@@ -159,26 +166,33 @@ snap_x = out_w / 2 + 0.3 - bump + bump_r;   // the bump's sphere centre (deck fr
 snap_strain = 1.5 * tab_t * (bump - 0.3) / (tab_len * tab_len);   // cantilever, at the root
 usb_end = usb_at_top ? 1 : -1;
 btns = [for (sx = [-1, 1], sy = [-1, 1]) [sx * btn_x, sy * btn_y]];
-cap_z = plate_under - flange[2];   // the cap's flange bottom, in the deck
-pocket_w = 2 * btn_x + flange[0] + 1.0;
+pocket_w = 2 * btn_x + 6.0;   // over the switches (4.5 wide) and the nubs, with room
+flex_len = flex_root_x - flex_tip_x;
+flex_a = flex_root_x - btn_x;   // root to the nub: the lever the switch's push acts on
+flex_bottom = face_z - flex_t;
+nub_bottom = pcb_t + switch_top + nub_gap;
+flex_travel = nub_gap + 0.25 + 0.3;   // to the switch, its 0.25 mm travel, 0.3 mm of overpress
+flex_strain = 1.5 * flex_t * flex_travel / (flex_a * flex_a);   // cantilever root, at the nub
+flex_k = 3 * 3500 * (flex_w * pow(flex_t, 3) / 12) / pow(flex_a, 3);   // N/mm, PLA E ~3.5 GPa
+flex_cy = btn_y + flex_dy;
 
 // Checks: a change that breaks one of these stops the render.
-assert(cap_z - (pcb_t + switch_top) >= 0 && cap_z - (pcb_t + switch_top) <= 0.4,
-       str("button cap rests ", cap_z - (pcb_t + switch_top), " mm over the switch, want 0..0.4"));
-assert(btn_y - flange[1] / 2 > glass_h / 2 + 0.3, "button flange runs into the glass");
-web = min(btn_y - cap_hole[1] / 2 - (active_cy + active_h / 2 + 0.3),
-          (btn_y - cap_hole[1] / 2) - (-(active_cy - active_h / 2 - 0.3)));
-assert(web >= 0.6, str("only ", web, " mm of plate between a button hole and the screen window"));
+assert(flex_strain <= 0.012, str("the tabs bend ", flex_strain * 100, " %: too much for PLA"));
+assert(flex_k * 0.4 < 1.6, "a tab preloaded 0.4 mm by the switch would press it: make it softer");
+web = min(flex_cy - flex_w / 2 - flex_slot - (active_cy + active_h / 2 + 0.3),
+          (flex_cy - flex_w / 2 - flex_slot) - (-(active_cy - active_h / 2 - 0.3)));
+assert(web >= 0.8, str("only ", web, " mm of plate between a tab and the screen window"));
+assert(flex_cy - flex_w / 2 >= glass_h / 2 + 0.2, "a tab reaches over the glass: it would press it");
+assert(abs(flex_cy - btn_y) + nub_d / 2 <= flex_w / 2, "the nub sticks out past its tab");
+assert(nub_bottom - pcb_t > switch_top && nub_bottom < flex_bottom, "the nub doesn't fit");
+assert(flex_cy + flex_w / 2 + flex_slot < out_h / 2 - edge_front, "a tab cuts into the rounded edge");
+assert(flex_root_x < screw_x - insert_d / 2 - 1.5, "a tab's root runs into a screw post");
+assert(flex_tip_x - flex_slot - led_hole / 2 >= 1.0, "too little plate between the tabs and the LED");
 assert((side_margin - insert_d) / 2 >= 1.8, "too little plastic around the inserts");
 assert(face_z + post_h - insert_depth >= 2.0, "too little plastic between the inserts and the face");
 assert(counterbore >= 1.0 && counterbore <= back_depth - 4,
        str("screw_len ", screw_len, " doesn't fit: counterbore ", counterbore));
 assert(pocket_w / 2 < in_w / 2 - 3, "button pocket leaves no corner to clamp the PCB");
-assert(flange[0] >= cap_hole[0] + 2 && flange[1] >= cap_h - 2.4,
-       "the cap's flange must catch on the plate around its hole");
-led_web = btn_x - cap_hole[0] / 2 - led_hole / 2;
-assert(led_web >= 1.0, str("only ", led_web, " mm of plate between the X/Y holes and the LED hole"));
-assert(2 * btn_x - cap_hole[0] >= 2.0, "too little plate between the two caps of a pair");
 assert(lock_depth <= side_margin - 1.6, "lock insert breaks into the cavity");
 assert(snap_strain <= 0.015, str("snap tab bends ", snap_strain * 100, " %: too much for PLA"));
 assert(shell - (bump - 0.3 + 0.2) >= 1.0, "the snap dimple leaves too little of the back's wall");
@@ -251,10 +265,35 @@ module front() {
             rbox(active_w + 0.6, active_h + 0.6, 0.01, 0.6);
             translate([0, 0, face + 0.02]) rbox(active_w + 0.6 + 2 * face + 2.0, active_h + 0.6, 0.01, 0.6);
         }
-        for (b = btns) translate([b[0], b[1], plate_under - 0.01]) stadium(cap_hole, face + 0.02);
+        for (b = btns) flex_cut(b);
         translate([led_xy[0], led_xy[1], pcb_t - 0.01]) cylinder(d = led_hole, h = face_z);
         for (p = screw_pos) translate([p[0], p[1], -post_h - 0.01]) cylinder(d = insert_d, h = insert_depth);
     }
+    for (b = btns) flex_nub(b);
+}
+
+// One flex tab, for the switch at b (the sign of b[0] says which side its root is on).
+function flex_rect(b, grow = 0) = let (sx = sign(b[0]), sy = sign(b[1]),
+    x0 = sx * (flex_tip_x - grow), x1 = sx * flex_root_x, y = sy * flex_cy)
+    [min(x0, x1), y - flex_w / 2 - grow, abs(x1 - x0), flex_w + 2 * grow];
+module flex_cut(b) {
+    r = flex_rect(b);
+    g = flex_rect(b, flex_slot);
+    z0 = flex_bottom - flex_relief;
+    // the slot: three sides round the tongue, through the plate (the root side stays)
+    difference() {
+        translate([g[0], g[1], z0]) cube([g[2], g[3], face_z - z0 + 0.01]);
+        translate([r[0] - (b[0] > 0 ? 0 : 1), r[1], z0 - 0.01]) cube([r[2] + 1, r[3], face_z - z0 + 0.03]);
+    }
+    // air under the tongue, so it can bend where the plate below is solid
+    translate([r[0], r[1], z0]) cube([r[2], r[3], flex_relief + 0.01]);
+    // the letter, engraved over the nub (the face is the bed side: it prints as a recess)
+    translate([b[0], b[1], face_z - label_depth]) linear_extrude(label_depth + 0.01)
+        text(tab_label(b), size = label_size, halign = "center", valign = "center",
+                        font = "Liberation Sans:style=Bold");
+}
+module flex_nub(b) {
+    translate([b[0], b[1], nub_bottom]) cylinder(d = nub_d, h = flex_bottom - nub_bottom + 0.01, $fn = 32);
 }
 
 // ------------------------------------------------------------------------ back
@@ -316,25 +355,19 @@ module back(lock = stand_lock) {
     }
 }
 
-// ------------------------------------------------------------------------ buttons
-// Each cap has its letter engraved in the top: X and Y at the top of the deck, A and B at the
-// bottom, as hardware.ORIENTATIONS["portrait"] maps them.
-label_depth = 0.6;         // engraving depth: 3 layers at 0.2, reads under raking light
-label_size = 2.6;          // cap height of the letter: 0.65 mm of rim on the 3.9 mm cap
-function cap_label(b) = b[1] > 0 ? (b[0] < 0 ? "X" : "Y") : (b[0] < 0 ? "A" : "B");
-module cap(label = "") {   // flange down; the round part starts at the plate, clear of the glass
-    top = flange[2] + face + cap_proud;
-    difference() {
-        union() {
-            rbox(flange[0], flange[1], flange[2], 1.0);
-            translate([0, 0, flange[2] - 0.01]) stadium([cap_w, cap_h], face + cap_proud + 0.01);
-        }
-        if (label != "") translate([0, 0, top - label_depth])
-            linear_extrude(label_depth + 0.01) text(label, size = label_size, halign = "center",
-                                                     valign = "center", font = "Liberation Sans:style=Bold");
+// ------------------------------------------------------------------------ button labels
+// X and Y at the top of the deck, A and B at the bottom, as hardware.ORIENTATIONS["portrait"]
+// maps them.
+function tab_label(b) = b[1] > 0 ? (b[0] < 0 ? "X" : "Y") : (b[0] < 0 ? "A" : "B");
+
+// The front's top strip with the X and Y tabs and the LED, as a quick test print: hold it on
+// the board's top strip, press each tab and listen for the click.
+module tab_test() {
+    intersection() {
+        front();
+        translate([-50, btn_y - 6, -10]) cube([100, 50, 30]);
     }
 }
-module buttons() { for (i = [0:3]) translate([(i - 1.5) * 13, 0, 0]) cap(["X", "Y", "A", "B"][i]); }
 
 // ------------------------------------------------------------------------ stand
 // One solid wedge (print it with ~20% infill: the weight keeps it put) under the deck, with
@@ -562,12 +595,16 @@ module deck(cut = false, lock = stand_lock) {
     maybe_cut() boards();
     maybe_cut() color("#d8d8d8") front();
     maybe_cut() color("#9aa4b0") back(lock);
-    maybe_cut() color("orange") for (b = btns) translate([b[0], b[1], cap_z]) cap(cap_label(b));
 }
 
 if (part == "front") rotate([180, 0, 0]) translate([0, 0, -face_z]) front();   // face down
 else if (part == "back") translate([0, 0, -floor_z]) back();                   // floor down
-else if (part == "buttons") buttons();
+else if (part == "front_face") front();   // view: as it sits on the deck, face up
+else if (part == "tab_test") rotate([180, 0, 0]) translate([0, 0, -face_z]) tab_test();   // face down
+else if (part == "tabs") difference() {   // cut along the top strip through the X and Y tabs
+    union() { boards(); color("#d8d8d8") front(); }
+    translate([-100, btn_y, -100]) cube(200);
+}
 else if (part == "stand") stand();
 else if (part == "stand_plain") stand(holes = false);
 else if (part == "back_snap") translate([0, 0, -floor_z]) back(lock = "snap");
@@ -581,7 +618,6 @@ else if (part == "inserts") inserts_view();
 else if (part == "exploded") {
     color("darkgreen") boards();
     translate([0, 0, 18]) color("#d8d8d8") front();
-    translate([0, 0, 9]) color("orange") for (b = btns) translate([b[0], b[1], cap_z]) cap(cap_label(b));
     translate([0, 0, -14]) color("#9aa4b0") back();
 }
 else if (part == "stand_under") { color("#596273") stand(); color("orange") cable_bar_placed(); }
@@ -599,7 +635,8 @@ else if (part == "snap_detail") rotate([-a, 0, 0]) translate([0, 0, -lift]) inte
 }
 else { color("#596273") stand(); to_world() deck(); usb_cable_preview(); }
 
-echo(str("plate between button holes and window: ", web, " mm"));
+echo(str("plate between the tabs and the window: ", web, " mm"));
 echo(str("deck ", out_w, " x ", out_h, " x ", face_z + back_depth, " mm, tilt ", tilt,
-         " deg. Screw lock: 6 x M3x4x5 inserts, 4 x M3x", screw_len, ", 2 x M3x6 or M3x8. Snap lock: 4 inserts, 4 x M3x",
+         " deg. Tabs bend ", round(flex_strain * 1000) / 10, " %, ", round(flex_k * 10) / 10,
+         " N/mm. Screw lock: 6 x M3x4x5 inserts, 4 x M3x", screw_len, ", 2 x M3x6 or M3x8. Snap lock: 4 inserts, 4 x M3x",
          screw_len, " (tab bend ", round(snap_strain * 1000) / 10, " %)"));

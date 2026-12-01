@@ -11,16 +11,16 @@ which git ignores: the STLs are generated, not source).
 
 <p align="center">
   <img src="img/assembly.png" width="420" alt="The deck in its stand, seen from the front">
-  <img src="img/exploded.png" width="420" alt="Exploded view: back shell, boards, button caps, face plate">
+  <img src="img/exploded.png" width="420" alt="Exploded view: back shell, boards, face plate">
 </p>
 
 ## Parts
 
 | File | What | Print | Count |
 |---|---|---|---|
-| `agent-deck-front.stl` | face plate: screen window, button holes, LED hole | face down, as exported | 1 |
+| `agent-deck-front.stl` | face plate: screen window, the 4 buttons as flex tabs (X / Y / A / B engraved), LED hole | face down, as exported | 1 |
+| `agent-deck-tab_test.stl` | the front's top strip only, with the X and Y tabs and the LED hole: a 10-minute test print | face down, as exported | 1, optional |
 | `agent-deck-back.stl` | back shell: screw bosses, USB notch, BOOTSEL slot | floor down, as exported | 1 |
-| `agent-deck-buttons.stl` | 4 stadium caps, X / Y / A / B engraved on top | flange down, as exported | 1 set |
 | `agent-deck-stand.stl` | desk stand with screw flanges | desk face down, as exported | 1 (or `stand_plain`) |
 | `agent-deck-stand_plain.stl` | the same stand without the desk-screw flanges, for glue, tape or rubber feet | desk face down | 1 (or `stand`) |
 | `agent-deck-back_snap.stl`, `agent-deck-stand_snap.stl`, `agent-deck-stand_plain_snap.stl` | snap-lock versions of the back and both stands: a spring tab in each stand wall clicks into a dimple in the back, no lock screws or side inserts. Print the back and stand from the same version | as the screw versions | instead of `back` + `stand` |
@@ -42,33 +42,35 @@ Hardware:
 Suggested values for a 0.4 mm nozzle (not yet test-printed); PLA or PETG both work. PETG is a little tougher for
 the stand's lock screws and survives a warm desk better.
 
-| Setting | Front, back, buttons, bar | Stand |
+| Setting | Front, back, bar | Stand |
 |---|---|---|
-| Layer height | 0.2 mm (0.12-0.16 for the buttons: crisper letters) | 0.2-0.28 mm |
+| Layer height | 0.2 mm (the front's tabs are 3 layers at 0.2) | 0.2-0.28 mm |
 | Perimeters / walls | 3 | 3 |
 | Top / bottom layers | 5 / 4 | 4 / 4 |
 | Infill | 25-30 % gyroid | 15-20 % gyroid: it's mostly solid volume; weight helps it stay put |
-| Supports | none | none |
+| Supports | none (the front's tabs need none face down) | none |
 | Brim | none | none (optional 3 mm brim on a cold or smooth bed) |
 | Elephant's foot compensation | 0.15 mm | 0.15 mm (the base also has a 0.4 mm chamfer) |
 | Seam | rear / aligned | rear |
 
 Approximate PLA at the settings above (estimated from the meshes, not weighed): front 9 g,
-back 21 g, buttons under 1 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 % infill).
+back 21 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 % infill).
 
 ### Orientation and supports, part by part
 
-- **Front: face down.** The screen's side sits on the bed, so the visible face is perfectly
-  flat and the screen window's 45-degree chamfer prints as a gentle slope. The inside
-  (pockets for the PCB, glass and button strips) faces up, so nothing needs support. A
-  textured PEI sheet gives the face a nice matte finish.
+- **Front: face down, no supports.** The screen's side sits on the bed, so the visible face is
+  perfectly flat and the screen window's 45-degree chamfer prints as a gentle slope. The
+  button tabs are the first 3 layers: each tongue lies flat on the bed, so it bends along its
+  layers (the strong direction), and its nub grows straight up from it. Under the tongues
+  the front is open (the button strips' pockets), so nothing has to bridge over them. A
+  textured PEI sheet gives the face a matte finish.
+  Don't print the front face up: the tongues and nubs would sit on supports, and pulling
+  support off a 0.6 mm tongue breaks it or leaves it rough where it has to bend.
 - **Back: floor down.** The rim the PCB rests on has a 45-degree underside, designed to
   print without supports. The screw bosses and the stand-lock blocks grow straight up. The
   USB notch is open to the floor, so it needs no bridge.
-- **Buttons: flange down.** The engraved letters face up (top surface), so they come out
-  clean. For sharper letters, print the caps at 0.12 mm layers, or use your slicer's
-  "ironing" on the top surface. To make the letters stand out, fill the engraving with a
-  paint pen or acrylic paint and wipe the top while wet.
+- **The letters** are engraved 0.4 mm into the face, on the bed side. To make them stand
+  out, fill them with a paint pen or acrylic paint and wipe the face while wet.
 - **Stand: desk face down.** It's a wedge: everything above the base slopes inward, so it
   needs no supports. The cable channel under the base is a 1.8 mm-high slot the slicer
   bridges over about 5.5 mm; that's an easy bridge. The plug pocket and the bend slot are open
@@ -96,8 +98,10 @@ back 21 g, buttons under 1 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 
 
 2. **Boards.** Lay the Display Pack face down into the front, the button strips over the
    pockets. The Pico sits behind it on the headers, its micro-USB at the bottom.
-3. **Buttons.** Drop the caps into their holes from inside before the boards: X and Y at the
-   top (next to the LED), A and B at the bottom. The flange keeps them from falling out.
+3. **Buttons.** Nothing to fit: the buttons are part of the front. Each one is a tongue cut
+   free on three sides, fixed near the deck's side, with a nub underneath over its switch.
+   Pressing a letter bends the tongue about 0.4 mm until the switch clicks; it springs back by
+   itself.
 4. **Close.** Put the back on and screw in the 4 M3 x 16 screws from behind.
 5. **Stand.** Plug the micro-USB cable into the deck. Lay the cable into the stand's bend
    slot and channel from below, slide the cable bar into its dovetail from the back, then set
@@ -125,13 +129,16 @@ the cable leaves.
 The design follows Pimoroni's PIM580 drawing, but a few values are not on it and are marked
 `[ASSUMED]` in the SCAD file (the LCD module's thickness, the switch height, the micro-USB
 plug's size). The depth behind the board is measured: 13 mm from the back of the Display
-Pack's PCB to the top of the Pico's micro-USB socket (`usb_depth`). Print the front and the buttons first, fit them on your
-board, and check:
+Pack's PCB to the top of the Pico's micro-USB socket (`usb_depth`). Print `tab_test` (the
+front's top strip, about 10 minutes) and then the front, fit them on your board, and check:
 
 - the screen window lines up with the active area (`active_cy` moves it up or down);
-- the buttons click with the caps in (cap height follows `switch_top`), and each cap springs
-  back with the switch. A cap that sticks in its hole needs more `cap_clear` (1.4 mm by
-  default, hole minus cap); only the caps change, so reprint just the buttons;
+- each tab clicks its switch with a light press and springs back. The nub stops 0.15 mm over
+  the switch (`nub_gap`), and the design tolerates a switch about 0.4 mm taller or lower
+  than assumed (`switch_top`): a taller switch only preloads the tongue, which is too soft
+  to press it (1 N/mm, the switch needs 1.6 N). If a tab needs a long push before it clicks,
+  lower `nub_gap` or raise `switch_top`; if a switch is pressed all the time, do the
+  opposite. Stiffer tabs: `flex_t = 0.8` (4 layers; it also presses about 1 N harder);
 - the LED shows through its hole.
 
 Then print the back and the stand. If your headers differ, measure that depth on your
@@ -143,7 +150,8 @@ with headers has in the middle of its back (`debug_h`, 4.25 mm).
 Every dimension is a named value near the top of `agent_deck_case.scad`, and every other
 number follows from them. `assert()`s stop the render when a change makes parts run into each
 other, a screw too short, or leaves too little plastic: for example around the inserts, or between a
-button hole and the screen window (the plate there is 0.65 mm).
+button tab and the screen window (the plate there is 1.0 mm). They also check the tabs: they
+bend under 1.2 % (0.8 % now) and are too soft to press a switch they rest on.
 
 ```sh
 make case        # all STLs into case/stl/, the views into case/img/, then the mesh checks

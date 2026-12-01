@@ -12,7 +12,7 @@ import sys
 
 import trimesh
 
-PRINTED = ["front", "back", "back_snap", "buttons", "stand", "stand_snap", "stand_plain",
+PRINTED = ["front", "tab_test", "back", "back_snap", "stand", "stand_snap", "stand_plain",
            "stand_plain_snap", "cable_bar"]
 
 
@@ -26,7 +26,7 @@ def main(stl_dir):
             name, len(m.faces), m.volume, len(bodies))
         if not m.is_watertight:
             bad.append(name + ": not watertight")
-        expected = 4 if name == "buttons" else 1
+        expected = 1
         if len(bodies) != expected:
             bad.append("{}: {} separate bodies, want {}".format(name, len(bodies), expected))
         print(line)

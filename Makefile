@@ -101,7 +101,7 @@ test: test-host test-tray ## All host-side tests
 # 3D-printed case (case/README.md). Needs OpenSCAD 2025+ (brew install --cask openscad@snapshot).
 OPENSCAD ?= openscad
 CASE_SCAD := case/agent_deck_case.scad
-CASE_PARTS := front back back_snap buttons stand stand_snap stand_plain stand_plain_snap cable_bar
+CASE_PARTS := front tab_test back back_snap stand stand_snap stand_plain stand_plain_snap cable_bar
 # name:part:camera (translate x,y,z, rotate x,y,z, distance), all from the same SCAD file
 CASE_VIEWS := assembly:assembly:0,0,0,62,0,28,0 \
 	assembly-back:assembly:0,0,0,62,0,208,0 \
@@ -113,7 +113,7 @@ CASE_VIEWS := assembly:assembly:0,0,0,62,0,28,0 \
 	back:back:0,0,0,55,0,25,0 \
 	section:section:0,0,0,90,0,90,0 \
 	stand-under:stand_under:0,0,0,180,0,0,0 \
-	buttons:buttons:0,0,0,35,0,0,0
+	front:front_face:0,0,0,0,0,0,0
 
 case: ## Render the case parts to case/stl/ and the views to case/img/, then check the meshes
 	@mkdir -p case/stl case/img build
@@ -123,7 +123,7 @@ case: ## Render the case parts to case/stl/ and the views to case/img/, then che
 	done
 	@for v in $(CASE_VIEWS); do \
 		n=$${v%%:*}; r=$${v#*:}; p=$${r%%:*}; c=$${r#*:}; \
-		r=; case $$p in assembly_cut|section|snap_detail) r=--render;; esac; \
+		r=; case $$p in assembly_cut|section|snap_detail|tabs|front_face) r=--render;; esac; \
 		$(OPENSCAD) -q $$r -D 'part="'$$p'"' -o case/img/$$n.png --imgsize=1200,900 \
 			--colorscheme=Tomorrow --camera=$$c --viewall --autocenter --projection=p $(CASE_SCAD) || exit 1; \
 		echo "  case/img/$$n.png"; \
