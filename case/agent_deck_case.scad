@@ -22,8 +22,9 @@
 // Render: make case   (every part into case/stl/, the views into case/img/, mesh checks), or
 //         openscad -D 'part="front"' -o front.stl case/agent_deck_case.scad
 
-part = "assembly";   // front | back | buttons | stand | stand_plain | cable_bar |
-                     // assembly | assembly_cut | exploded | section
+part = "assembly";   // front | back | back_snap | buttons | stand | stand_snap | stand_plain |
+                     // stand_plain_snap | cable_bar | assembly | assembly_snap | snap_detail |
+                     // assembly_cut | exploded | section
 
 $fn = 64;
 
@@ -106,9 +107,21 @@ stand_d = 84;              // desk footprint, front to back
 base_t = 6;
 plate_t = 4;               // cradle plate behind the deck
 lip_t = 3;                 // lip under the deck's bottom edge
-cheek = 3.0;               // side walls, with the lock screws
+stand_lock = "screw";      // how the deck locks into the stand: "screw" (2 M3 screws through
+                           // the walls into 2 inserts in the back's sides) or "snap" (a spring
+                           // tab in each wall clicks into a dimple in the deck: no tools)
+cheek = 3.0;               // side walls, with the lock screws or the snap tabs
 cheek_h = 13;              // side wall height at the top of the cradle (from the plate)
 cradle_top = 0.6;          // the cradle covers this fraction of the deck's height
+// Snap tabs (stand_lock = "snap"): a tab cut free on three sides of each wall, thinned so it
+// bends, with a bump that clicks into a dimple in the deck's side. PLA: keep the bend under
+// about 1.5 % strain; the tab is straight once the deck is in, so it doesn't creep loose.
+tab_len = 12;              // the tab's free length, along the deck's height
+tab_w = 6;                 // its width
+tab_t = 1.6;               // its thickness (the wall is `cheek`)
+tab_slot = 0.8;            // the gap cut round it
+bump = 0.9;                // how far the bump stands out of the wall (0.3 of it is clearance)
+bump_r = 2.5;              // the bump is a cap of this sphere: about 50 degree ramps
 desk_holes = true;         // false: no flanges, no screw holes (glue, tape or rubber feet)
 desk_screw = 4.2;          // 4 countersunk holes for 3.5-4 mm wood screws
 bumper_d = 10.5;           // 4 recesses for stick-on rubber feet (glue / tape works too)
@@ -139,6 +152,8 @@ screw_pos = [for (sx = [-1, 1], sy = [-1, 1]) [sx * screw_x, sy * (in_h / 2 - 5)
 counterbore = back_depth - post_h + (insert_depth - 1) - screw_len;   // head seat depth in the floor
 lock_y = -6;
 lock_z = floor_z + 6;
+snap_x = out_w / 2 + 0.3 - bump + bump_r;   // the bump's sphere centre (deck frame, +x side)
+snap_strain = 1.5 * tab_t * (bump - 0.3) / (tab_len * tab_len);   // cantilever, at the root
 usb_end = usb_at_top ? 1 : -1;
 btns = [for (sx = [-1, 1], sy = [-1, 1]) [sx * btn_x, sy * btn_y]];
 cap_z = plate_under - flange[2];   // the cap's flange bottom, in the deck
@@ -162,6 +177,8 @@ led_web = btn_x - cap_hole[0] / 2 - led_hole / 2;
 assert(led_web >= 1.0, str("only ", led_web, " mm of plate between the X/Y holes and the LED hole"));
 assert(2 * btn_x - cap_hole[0] >= 2.0, "too little plate between the two caps of a pair");
 assert(lock_depth <= side_margin - 1.6, "lock insert breaks into the cavity");
+assert(snap_strain <= 0.015, str("snap tab bends ", snap_strain * 100, " %: too much for PLA"));
+assert(shell - (bump - 0.3 + 0.2) >= 1.0, "the snap dimple leaves too little of the back's wall");
 
 module rbox(w, h, d, r) { linear_extrude(d) offset(r) offset(-r) square([w, h], center = true); }
 // A stadium (a rectangle with round ends) of size [w, h], w >= h, extruded by d.
@@ -238,7 +255,7 @@ module front() {
 }
 
 // ------------------------------------------------------------------------ back
-module back() {
+module back(lock = stand_lock) {
     inner_w = out_w - 2 * shell;
     inner_h = out_h - 2 * shell;
     rim_in_w = in_w - 2 * ledge_side;       // the opening inside the rim the PCB sits on
@@ -267,7 +284,7 @@ module back() {
                 translate([0, 0, floor_z]) soft_box(out_w, out_h, back_depth, r_out, edge_back, top = false);
             }
             // blocks for the stand's side inserts
-            for (sx = [-1, 1]) translate([sx * (out_w / 2 - shell - (lock_depth + 1.4) / 2), lock_y, lock_z])
+            if (lock == "screw") for (sx = [-1, 1]) translate([sx * (out_w / 2 - shell - (lock_depth + 1.4) / 2), lock_y, lock_z])
                 cube([lock_depth + 1.4 + 0.02, 9, 9], center = true);
         }
         // room for the front's insert posts (through the rim)
@@ -280,8 +297,10 @@ module back() {
             translate([p[0], p[1], floor_z - 0.01]) cylinder(d = screw_d, h = back_depth + 0.02);
             translate([p[0], p[1], floor_z - 0.01]) cylinder(d = head_d, h = counterbore + 0.01);
         }
-        for (sx = [-1, 1]) translate([sx * (out_w / 2 + 0.01), lock_y, lock_z])
+        if (lock == "screw") for (sx = [-1, 1]) translate([sx * (out_w / 2 + 0.01), lock_y, lock_z])
             rotate([0, -sx * 90, 0]) cylinder(d = insert_d, h = lock_depth);
+        // snap: a dimple each side for the stand's tab, 0.2 mm bigger than its bump
+        if (lock == "snap") for (sx = [-1, 1]) translate([sx * snap_x, lock_y, lock_z]) sphere(bump_r + 0.2);
         // USB: a notch through the end wall at the Pico's level, open to the floor
         // (sized from the plug: its body slides in until it meets the Pico's receptacle)
         // and runs in to the receptacle's mouth, through the floor under it
@@ -394,8 +413,34 @@ module rounded_slab(w, d, t, r) {
         rbox(w - 2 * foot_chamfer, d - 2 * foot_chamfer, 0.01, max(0.01, r - foot_chamfer));
     }
 }
-module stand(holes = desk_holes) {
+// Snap tab, deck frame, wall on side sx. The tab runs along the deck's height, rooted
+// towards the lip, its free end just past the bump; it is the wall's inner tab_t, so the
+// outside shows a shallow window round it.
+tab_tip = lock_y + bump_r;
+module snap_cut(sx) {
+    x_in = out_w / 2 + 0.3;
+    mirror([sx < 0 ? 1 : 0, 0, 0]) {
+        difference() {   // the slot round the tab, through the wall
+            translate([x_in - 0.01, tab_tip - tab_len, lock_z - tab_w / 2 - tab_slot])
+                cube([cheek + 1, tab_len + tab_slot, tab_w + 2 * tab_slot]);
+            translate([x_in - 0.02, tab_tip - tab_len - 0.01, lock_z - tab_w / 2])
+                cube([tab_t + 0.02, tab_len + 0.01, tab_w]);
+        }
+        // the window outside the tab: thins it to tab_t
+        translate([x_in + tab_t, tab_tip - tab_len, lock_z - tab_w / 2 - tab_slot])
+            cube([cheek + 1, tab_len + tab_slot, tab_w + 2 * tab_slot]);
+    }
+}
+module snap_bump(sx) {
+    x_in = out_w / 2 + 0.3;
+    mirror([sx < 0 ? 1 : 0, 0, 0]) intersection() {
+        translate([snap_x, lock_y, lock_z]) sphere(bump_r);
+        translate([x_in - bump - 0.01, tab_tip - tab_len, lock_z - tab_w / 2]) cube([bump + 0.02, tab_len, tab_w]);
+    }
+}
+module stand(holes = desk_holes, lock = stand_lock) {
     back_y = front_y + stand_d;
+    if (lock == "snap") for (sx = [-1, 1]) to_world() snap_bump(sx);
     difference() {
         union() {
             wedge_rounded();
@@ -403,7 +448,8 @@ module stand(holes = desk_holes) {
         }
         to_world() deck_envelope();
         // side lock screws, through the walls into the back's side inserts
-        for (sx = [-1, 1]) to_world() translate([sx * (body_w / 2), lock_y, lock_z])
+        if (lock == "snap") for (sx = [-1, 1]) to_world() snap_cut(sx);
+        if (lock == "screw") for (sx = [-1, 1]) to_world() translate([sx * (body_w / 2), lock_y, lock_z])
             rotate([0, 90, 0]) cylinder(d = screw_d, h = 2 * (0.3 + cheek) + 2, center = true);
         if (!usb_at_top) {
             // the plug, straight out of the deck's bottom, 1 mm clear all round, and open
@@ -474,11 +520,45 @@ module usb_cable_preview() {
 }
 
 // ------------------------------------------------------------------------ views
-module deck(cut = false) {
+// Where the heat-set inserts go (case/img/inserts.png): the front and the back as they lie on
+// the bed after printing, open side up, each insert (gold) lifted out of its hole.
+module insert_model() {   // M3 x 4 x 5, along +z from its open end
+    color("goldenrod") difference() {
+        union() {
+            cylinder(d = 5, h = 4, $fn = 24);
+            for (z = [0.6, 2.4]) translate([0, 0, z]) cylinder(d = 5.4, h = 1.0, $fn = 12);   // knurls
+        }
+        translate([0, 0, -0.01]) cylinder(d = 3, h = 4.02, $fn = 16);
+    }
+}
+module inserts_view() {
+    lift_out = 9;
+    gap = 36;
+    module label(l1, l2) {
+        color("#333") for (k = [0, 1]) translate([0, -out_h / 2 - 8 - 6 * k, 0]) linear_extrude(0.4)
+            text([l1, l2][k], size = k == 0 ? 3.6 : 3.0, halign = "center",
+                 font = k == 0 ? "Liberation Sans:style=Bold" : "Liberation Sans");
+    }
+    // front: inside up (turned over from how it's used), 4 inserts into the posts' tops
+    translate([-out_w / 2 - gap / 2, 0, 0]) {
+        color("#d8d8d8") rotate([180, 0, 0]) translate([0, 0, -face_z]) front();
+        for (p = screw_pos) translate([p[0], -p[1], face_z + post_h + lift_out]) mirror([0, 0, 1]) insert_model();
+        label("FRONT: 4 inserts", "into the 4 corner posts, from the inside");
+    }
+    // back: floor down, 2 inserts into the outer sides (screw-lock version only)
+    translate([out_w / 2 + gap / 2, 0, 0]) {
+        color("#9aa4b0") translate([0, 0, -floor_z]) back(lock = "screw");
+        for (sx = [-1, 1]) translate([sx * (out_w / 2 + lift_out), lock_y, lock_z - floor_z])
+            rotate([0, -sx * 90, 0]) insert_model();
+        label("BACK: 2 inserts", "into the outer sides (screw lock only)");
+    }
+}
+
+module deck(cut = false, lock = stand_lock) {
     module maybe_cut() { if (cut) difference() { children(); translate([0, -100, -100]) cube(200); } else children(); }
     maybe_cut() boards();
     maybe_cut() color("#d8d8d8") front();
-    maybe_cut() color("#9aa4b0") back();
+    maybe_cut() color("#9aa4b0") back(lock);
     maybe_cut() color("orange") for (b = btns) translate([b[0], b[1], cap_z]) cap(cap_label(b));
 }
 
@@ -487,10 +567,14 @@ else if (part == "back") translate([0, 0, -floor_z]) back();                   /
 else if (part == "buttons") buttons();
 else if (part == "stand") stand();
 else if (part == "stand_plain") stand(holes = false);
+else if (part == "back_snap") translate([0, 0, -floor_z]) back(lock = "snap");
+else if (part == "stand_snap") stand(lock = "snap");
+else if (part == "stand_plain_snap") stand(holes = false, lock = "snap");
 else if (part == "cable_bar") cable_bar();
 else if (part == "stand_with_bar") { stand(); cable_bar_placed(); }          // checks only
 else if (part == "stand_bar_overlap") intersection() { stand(); cable_bar_placed(); }   // must be empty
 else if (part == "section") deck(cut = true);
+else if (part == "inserts") inserts_view();
 else if (part == "exploded") {
     color("darkgreen") boards();
     translate([0, 0, 18]) color("#d8d8d8") front();
@@ -502,8 +586,17 @@ else if (part == "assembly_cut") difference() {   // cut down the middle: the ca
     union() { color("#596273") stand(); to_world() deck(); usb_cable_preview(); }
     translate([0, -200, -100]) cube(400);
 }
+else if (part == "assembly_snap") {
+    color("#596273") stand(lock = "snap"); to_world() deck(lock = "snap"); usb_cable_preview();
+}
+else if (part == "snap_detail") rotate([-a, 0, 0]) translate([0, 0, -lift]) intersection() {
+    // a slice across the deck through one tab: the bump sitting in the deck's dimple
+    union() { color("#596273") stand(lock = "snap"); to_world() deck(lock = "snap"); }
+    to_world() translate([out_w / 2 - 12, lock_y, lock_z - 14]) cube([20, 0.6, 24]);
+}
 else { color("#596273") stand(); to_world() deck(); usb_cable_preview(); }
 
 echo(str("plate between button holes and window: ", web, " mm"));
 echo(str("deck ", out_w, " x ", out_h, " x ", face_z + back_depth, " mm, tilt ", tilt,
-         " deg. Parts: 6 x M3x4x5 inserts, 4 x M3x", screw_len, " (case), 2 x M3x6 or M3x8 (stand)"));
+         " deg. Screw lock: 6 x M3x4x5 inserts, 4 x M3x", screw_len, ", 2 x M3x6 or M3x8. Snap lock: 4 inserts, 4 x M3x",
+         screw_len, " (tab bend ", round(snap_strain * 1000) / 10, " %)"));

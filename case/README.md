@@ -23,6 +23,7 @@ which git ignores: the STLs are generated, not source).
 | `agent-deck-buttons.stl` | 4 stadium caps, X / Y / A / B engraved on top | flange down, as exported | 1 set |
 | `agent-deck-stand.stl` | desk stand with screw flanges | desk face down, as exported | 1 (or `stand_plain`) |
 | `agent-deck-stand_plain.stl` | the same stand without the desk-screw flanges, for glue, tape or rubber feet | desk face down | 1 (or `stand`) |
+| `agent-deck-back_snap.stl`, `agent-deck-stand_snap.stl`, `agent-deck-stand_plain_snap.stl` | snap-lock versions of the back and both stands: a spring tab in each stand wall clicks into a dimple in the back, no lock screws or side inserts. Print the back and stand from the same version | as the screw versions | instead of `back` + `stand` |
 | `agent-deck-cable_bar.stl` | slides into the stand's underside and holds the USB cable in its channel | wide face down, as exported | 1 |
 
 Every STL is already oriented for printing. Don't rotate them.
@@ -31,7 +32,7 @@ Hardware:
 
 | Part | Count | For |
 |---|---|---|
-| M3 x 4 x 5 mm brass heat-set inserts | 6 | 4 in the front (case screws), 2 in the back's sides (stand lock) |
+| M3 x 4 x 5 mm brass heat-set inserts | 6 (4 for the snap lock) | 4 in the front's corner posts (case screws), 2 in the back's outer sides (screw lock only) |
 | M3 x 16 socket or button head screws | 4 | back shell to front |
 | M3 x 6 or M3 x 8 screws | 2 | stand cheeks into the back's side inserts |
 | 3.5-4 mm countersunk wood screws, or 10 mm stick-on rubber feet | 4 | the stand to the desk, or just rubber feet |
@@ -78,9 +79,21 @@ back 21 g, buttons under 1 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 
 
 ## Assembly
 
-1. **Inserts.** Melt the 4 M3 inserts into the front's screw holes (from the inside) and the
-   2 into the back's side blocks. Use a soldering iron at about 220 °C (PLA) or 245 °C
-   (PETG), and press until the insert sits flush.
+1. **Inserts.** See the picture below: the inserts are gold, each lifted out of its hole.
+   - **Front, 4 inserts:** into the 4 posts at the corners of the front's inside (the side
+     that faces the boards). Lay the front face down and press each insert straight down
+     into its post.
+   - **Back, 2 inserts (screw-lock stand only):** into the holes in the middle of the back's
+     two long outer sides, one per side. Lay the back on its side and press each insert in
+     horizontally. The snap-lock back has dimples there instead and takes no inserts.
+   - **None in the back's 4 corner holes.** Those are clearance holes with a recess for the
+     screw head: the M3 x 16 screws go through them from behind into the front's inserts.
+
+   Use a soldering iron at about 220 °C (PLA) or 245 °C (PETG). Press until the insert sits
+   flush with the plastic, and keep it straight: a tilted insert makes the screw bind.
+
+   <p align="center"><img src="img/inserts.png" width="640" alt="Where the inserts go: 4 in the front's corner posts, 2 in the back's outer sides"></p>
+
 2. **Boards.** Lay the Display Pack face down into the front, the button strips over the
    pockets. The Pico sits behind it on the headers, its micro-USB at the bottom.
 3. **Buttons.** Drop the caps into their holes from inside before the boards: X and Y at the
@@ -89,7 +102,14 @@ back 21 g, buttons under 1 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 
 5. **Stand.** Plug the micro-USB cable into the deck. Lay the cable into the stand's bend
    slot and channel from below, slide the cable bar into its dovetail from the back, then set
    the deck into the cradle (the plug goes into its pocket) and lock it with the two short M3
-   screws through the cheeks.
+   screws through the cheeks. With the snap-lock version, push the deck in until both tabs
+   click; to lift it out, pull it straight up out of the cradle.
+
+   The screw lock is the safer first build: it holds the same on any printer. The snap tab
+   bends about 1 % (fine for PLA), but its grip depends on your printer's accuracy, so the
+   snap version is untested until someone prints it.
+
+   <p align="center"><img src="img/snap-detail.png" width="360" alt="Cut through a snap tab: the bump on the stand's tab sits in the dimple in the deck's back"></p>
 
 <p align="center">
   <img src="img/assembly-cut.png" width="420" alt="Cut through the middle: the plug, the cable's bend and the channel under the stand">

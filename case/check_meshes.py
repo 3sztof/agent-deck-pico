@@ -12,7 +12,8 @@ import sys
 
 import trimesh
 
-PRINTED = ["front", "back", "buttons", "stand", "stand_plain", "cable_bar"]
+PRINTED = ["front", "back", "back_snap", "buttons", "stand", "stand_snap", "stand_plain",
+           "stand_plain_snap", "cable_bar"]
 
 
 def main(stl_dir):
