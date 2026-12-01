@@ -47,12 +47,14 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      # The tray depends on PyGObject on Linux (the tray icon), built from source here.
-      - name: PyGObject build dependencies
+      # The tray depends on PyGObject on Linux (the tray icon), built from source here; the
+      # GTK 3 typelibs are what the setup guide and pystray's AppIndicator backend load.
+      - name: PyGObject build dependencies and GTK 3
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            libgirepository-2.0-dev libcairo2-dev pkg-config
+            libgirepository-2.0-dev libcairo2-dev pkg-config gir1.2-gtk-3.0 \
+            gir1.2-ayatanaappindicator3-0.1
       - name: make check (ruff + mpy-cross)
         run: make check
       - name: make test (bridge, device state, tools, OpenCode plugin, tray)

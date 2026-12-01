@@ -137,7 +137,13 @@ def test_guide_buttons_and_notes(monkeypatch):
 
 
 def test_guide_needs_gtk_on_linux_not_tk(monkeypatch):
-    import gi
+    import pytest
+
+    gi = pytest.importorskip("gi")  # PyGObject: Linux only
+    try:
+        gi.require_version("Gtk", "3.0")
+    except ValueError:
+        pytest.skip("GTK 3 typelibs not installed (gir1.2-gtk-3.0)")
 
     from agent_deck_tray import guide
 

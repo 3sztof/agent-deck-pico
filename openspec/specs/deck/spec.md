@@ -110,4 +110,3 @@ anything.
 - **WHEN** you press X on the pet screen
 - **THEN** its food goes up, it looks happy for about a second and says "yum!"; nothing is
   sent to the bridge
-

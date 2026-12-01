@@ -85,7 +85,9 @@ def test_clean_drops_extra_separators():
     assert menu.clean([menu.SEP, a, menu.SEP, menu.SEP]) == [a]
 
 
-def test_pystray_items_call_the_action():
+def test_pystray_items_call_the_action(monkeypatch):
+    # pystray picks a backend at import; CI has no display or tray, so use its dummy one
+    monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
     import pystray
 
     called = []
