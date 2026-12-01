@@ -129,7 +129,9 @@ Pack's PCB to the top of the Pico's micro-USB socket (`usb_depth`). Print the fr
 board, and check:
 
 - the screen window lines up with the active area (`active_cy` moves it up or down);
-- the buttons click with the caps in (cap height follows `switch_top`);
+- the buttons click with the caps in (cap height follows `switch_top`), and each cap springs
+  back with the switch. A cap that sticks in its hole needs more `cap_clear` (0.8 mm by
+  default, hole minus cap); only the caps change, so reprint just the buttons;
 - the LED shows through its hole.
 
 Then print the back and the stand. If your headers differ, measure that depth on your

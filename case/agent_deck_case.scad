@@ -91,10 +91,13 @@ screw_len = 16;            // the 4 case screws: M3 x 16
 // Buttons and LED.
 // Stadium caps, wider across (X) than tall (Y): a round cap can't grow, the bottom pair sits
 // 3.3 mm from the screen window (2026-11-30: a 6 mm round cap left 0.05 mm of plate).
-cap_w = 7.0;               // across
-cap_h = 4.8;               // up the screen: what the 0.6 mm web to the window allows
-cap_clear = 0.5;           // hole minus cap, total
-cap_hole = [cap_w + cap_clear, cap_h + cap_clear];
+// The holes are the fixed size; the caps are the holes minus cap_clear. Printed 2026-12-01
+// with 0.5 mm: the caps slid through but too snugly to follow the switch's return, so 0.8
+// (only the caps change: reprint them, not the front).
+cap_hole = [7.5, 5.3];     // across, and up the screen (what the 0.6 mm web to the window allows)
+cap_clear = 0.8;           // hole minus cap, total: 0.4 mm a side
+cap_w = cap_hole[0] - cap_clear;
+cap_h = cap_hole[1] - cap_clear;
 cap_proud = 1.0;           // the cap stands out of the face by this much
 flange = [10.0, 2.6, 1.1]; // oblong flange under the plate, inside the button strip: wider
                            // than the hole, its depth limited by the strip (1.8 mm over the glass)
