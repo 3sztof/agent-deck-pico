@@ -91,11 +91,11 @@ screw_len = 16;            // the 4 case screws: M3 x 16
 // Buttons and LED.
 // Stadium caps, wider across (X) than tall (Y): a round cap can't grow, the bottom pair sits
 // 3.3 mm from the screen window (2026-11-30: a 6 mm round cap left 0.05 mm of plate).
-// The holes are the fixed size; the caps are the holes minus cap_clear. Printed 2026-12-01
-// with 0.5 mm: the caps slid through but too snugly to follow the switch's return, so 0.8
-// (only the caps change: reprint them, not the front).
+// The holes are the fixed size; the caps are the holes minus cap_clear. Printed 2026-12-01:
+// 0.5 mm and then 0.8 mm both slid through but too snugly to follow the switch's return,
+// so 1.4 (only the caps change: reprint them, not the front).
 cap_hole = [7.5, 5.3];     // across, and up the screen (what the 0.6 mm web to the window allows)
-cap_clear = 0.8;           // hole minus cap, total: 0.4 mm a side
+cap_clear = 1.4;           // hole minus cap, total: 0.7 mm a side
 cap_w = cap_hole[0] - cap_clear;
 cap_h = cap_hole[1] - cap_clear;
 cap_proud = 1.0;           // the cap stands out of the face by this much
@@ -320,7 +320,7 @@ module back(lock = stand_lock) {
 // Each cap has its letter engraved in the top: X and Y at the top of the deck, A and B at the
 // bottom, as hardware.ORIENTATIONS["portrait"] maps them.
 label_depth = 0.6;         // engraving depth: 3 layers at 0.2, reads under raking light
-label_size = 3.0;          // cap height of the letter
+label_size = 2.6;          // cap height of the letter: 0.65 mm of rim on the 3.9 mm cap
 function cap_label(b) = b[1] > 0 ? (b[0] < 0 ? "X" : "Y") : (b[0] < 0 ? "A" : "B");
 module cap(label = "") {   // flange down; the round part starts at the plate, clear of the glass
     top = flange[2] + face + cap_proud;
