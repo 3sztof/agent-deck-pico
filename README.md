@@ -119,6 +119,32 @@ The deck only ever sends **allow once**, **deny**, **approve a plan with manual 
 screens: [Using the deck](docs/using.md). Which agents you can answer in each mode:
 [docs/setup.md](docs/setup.md#what-works-in-each-mode).
 
+**Themes.** Seven looks, each with its own pet. Pick one under **Settings > Board settings >
+Theme**:
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/demo/themes/matrix_hacker-overview.png" width="150" alt="Matrix Hacker theme: the overview with the pet"> <img src="docs/demo/themes/matrix_hacker-request.png" width="150" alt="Matrix Hacker theme: a permission request"><br><b>Matrix Hacker</b> <code>matrix_hacker</code><br><sub>hooded hacker, green Matrix rain</sub></td>
+    <td align="center"><img src="docs/demo/themes/amber_terminal-overview.png" width="150" alt="Amber Terminal theme: the overview with the pet"> <img src="docs/demo/themes/amber_terminal-request.png" width="150" alt="Amber Terminal theme: a permission request"><br><b>Amber Terminal</b> <code>amber_terminal</code><br><sub>amber phosphor robot, scanlines</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/demo/themes/synthwave_daemon-overview.png" width="150" alt="Synthwave Daemon theme: the overview with the pet"> <img src="docs/demo/themes/synthwave_daemon-request.png" width="150" alt="Synthwave Daemon theme: a permission request"><br><b>Synthwave Daemon</b> <code>synthwave_daemon</code><br><sub>horned daemon, neon sun and grid</sub></td>
+    <td align="center"><img src="docs/demo/themes/glitch_ghost-overview.png" width="150" alt="Glitch Ghost theme: the overview with the pet"> <img src="docs/demo/themes/glitch_ghost-request.png" width="150" alt="Glitch Ghost theme: a permission request"><br><b>Glitch Ghost</b> <code>glitch_ghost</code><br><sub>invader ghost, RGB split, static</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/demo/themes/pocket_mono-overview.png" width="150" alt="Pocket Mono theme: the overview with the pet"> <img src="docs/demo/themes/pocket_mono-request.png" width="150" alt="Pocket Mono theme: a permission request"><br><b>Pocket Mono</b> <code>pocket_mono</code><br><sub>handheld greens, pixel cat, clouds</sub></td>
+    <td align="center"><img src="docs/demo/themes/deep_ocean-overview.png" width="150" alt="Deep Ocean theme: the overview with the pet"> <img src="docs/demo/themes/deep_ocean-request.png" width="150" alt="Deep Ocean theme: a permission request"><br><b>Deep Ocean</b> <code>deep_ocean</code><br><sub>navy water, octopus, bubbles</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/demo/themes/paper_desk-overview.png" width="150" alt="Paper Desk theme: the overview with the pet"> <img src="docs/demo/themes/paper_desk-request.png" width="150" alt="Paper Desk theme: a permission request"><br><b>Paper Desk</b> <code>paper_desk</code><br><sub>light: ruled paper, sprout in a pot</sub></td>
+  </tr>
+</table>
+
+**The pet.** The theme's pet has its own screen after your tabs: **X** feeds it, **Y** plays
+with it, and every finished agent turn is a treat. Leave it hungry or bored and it says so. On
+the overview it sits below the tab rows when there's room, in the mood of the most urgent
+state: waving for a request, happy for your turn, typing while agents work.
+
 **Settings.** **Settings > Board settings** and **Bridge settings** open a window with every
 option, its explanation and its current value. **Save and install on board** applies board
 settings (about a minute); **Save and restart** applies bridge settings (a few seconds). The

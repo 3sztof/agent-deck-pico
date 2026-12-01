@@ -3,11 +3,15 @@
 # value shown is the default. Full guide: docs/configuration.md.
 
 # ---- look ---------------------------------------------------------------------------------
-# hoodie : hooded hacker + laptop, Matrix rain with cyan/magenta/amber glyphs (green theme)
-# crt    : amber phosphor terminal robot, scanlines, C64-style boot
-# daemon : horned Unix daemon, synthwave sun and grid (cyan/magenta)
-# glitch : invader ghost with RGB split, static, torn scanlines
-THEME = "hoodie"
+# matrix_hacker    : hooded hacker at a laptop, green Matrix rain with colour glyphs
+# amber_terminal   : amber phosphor terminal robot, scanlines, C64-style boot
+# synthwave_daemon : horned daemon, neon sun and grid (cyan/magenta)
+# glitch_ghost     : invader ghost with RGB split, static, torn scanlines
+# pocket_mono      : handheld console greens, a pixel cat, drifting clouds
+# deep_ocean       : navy and teal water, an octopus, rising bubbles
+# paper_desk       : light theme: ruled paper, ink-blue text, a sprout in a pot
+# The first names (hoodie, crt, daemon, glitch) still work.
+THEME = "matrix_hacker"
 
 # Animate the background (rain, grid, glitches) and the pet. False = redraw only on changes
 # (countdowns still tick once a second).
@@ -34,6 +38,13 @@ SHOW_CONTEXT = True
 
 # List idle workspaces (no agent running, nothing to answer). False = only busy ones.
 SHOW_IDLE_WORKSPACES = True
+
+# The theme's pet gets its own screen after the tabs: X feeds it, Y plays with it, and every
+# finished agent turn is a treat. It lives in RAM: a restart starts a fresh pet.
+PET_SCREEN = True
+# Show the pet on the overview below the tab rows when there's room, in the mood of the
+# most urgent state (waving for a request, happy for your turn, typing while agents work).
+PET_ON_OVERVIEW = True
 
 # ---- behaviour ----------------------------------------------------------------------------
 # When a new decision arrives, jump to that workspace's screen.

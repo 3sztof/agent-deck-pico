@@ -29,6 +29,12 @@ most; B next screen, hold for back"></p>
 | **X** | open the highlighted session on your computer | open this tab on your computer | deny / deny plan / move to the next answer |
 | **Y** | highlight the next session (wraps) | scroll the agent's last reply (wraps to the top) | **hold** 0.6 s: allow once / approve plan; tap: pick or tick an answer |
 
+On the **pet screen** (after the last tab; `PET_SCREEN`) X feeds the pet and Y plays with it.
+Food and fun drop slowly (food by 1 every 2 minutes, fun every 1.5 minutes); every agent turn
+that finishes is a treat (+10 food, +5 fun). A hungry pet waves its eyes amber and won't play
+until fed; a bored one falls asleep. The pet lives in the board's RAM, so a restart starts a
+fresh one. On the overview it sits below the rows when there's room (`PET_ON_OVERVIEW`).
+
 "Needs you most" means, in order: a request or an agent waiting in its terminal, an unseen failure, an unseen finish, a failure, a working tab, a finish. The hints on screen follow the buttons: `A home` / `A jump` and `next B` by the bottom pair, the action chips by the top pair. `NAV_BUTTONS = "top"` swaps the pairs.
 
 On the overview a highlight starts on the session that needs you most; Y moves it down the rows and X opens that session.

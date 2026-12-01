@@ -1,6 +1,7 @@
 """README screenshots and demo GIF from the real deck, on made-up data.
 
     make demo            # needs the board with the deck deployed and the bridge stopped
+    make demo-themes     # README theme gallery: docs/demo/themes/<theme>-{overview,request}.png
 
 Runs tools/deck-device/demo.py on the board (a scripted story: overview, a working tab, an
 idle reply, a request allowed with a held Y, a question, a finished agent), decodes each
@@ -100,7 +101,29 @@ def breathing(rgb, t):
 RAW = dev.ROOT / "build" / "demo-frames.txt"  # the board's output, to re-render offline
 
 
+def themes():
+    """Two framed stills per theme (tools/deck-device/themes_demo.py)."""
+    out = OUT / "themes"
+    out.mkdir(parents=True, exist_ok=True)
+    dev.push_tools()
+    dev.reset(quiet=True)
+    text = dev.run_device(open(dev.ROOT / "tools" / "deck-device" / "themes_demo.py").read(),
+                          timeout=900)
+    if "DEMO END" not in text:
+        sys.exit("theme demo did not finish:\n" + text[-1500:])
+    n = 0
+    for name, _, rgb, _, screen in scenes(text):
+        img = device(screen, "-", rgb)
+        img = img.resize((img.width // 2, img.height // 2), Image.LANCZOS)
+        img.save(out / "{}.png".format(name[len("theme-"):]), optimize=True)
+        n += 1
+    print("wrote", n, "stills ->", out.relative_to(dev.ROOT))
+    dev.reset(quiet=False)
+
+
 def main():
+    if "--themes" in sys.argv:
+        return themes()
     OUT.mkdir(parents=True, exist_ok=True)
     if "--offline" in sys.argv:  # re-render the last recording, no board needed
         text = RAW.read_text()

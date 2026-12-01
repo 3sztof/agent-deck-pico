@@ -13,6 +13,8 @@ import time
 
 import app
 
+import theme as themes
+
 m = app.main
 N = 30
 SCREENS = ("Agents", "Ask", "Idle", "NoHost")
@@ -41,7 +43,7 @@ t0 = time.ticks_us()
 for _ in range(10):
     m.display.update()
 print("push {:.1f} ms".format(time.ticks_diff(time.ticks_us(), t0) / 10000))
-for th in ("hoodie", "crt", "daemon", "glitch"):
+for th in sorted(themes.THEMES):
     gc.collect()
     row = []
     for name in SCREENS:

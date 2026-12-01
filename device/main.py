@@ -36,6 +36,7 @@ from deck_state import (
     Completion,
     Decision,
     Hold,
+    Pet,
     Replies,
     led_colour,
     most_urgent,
@@ -82,6 +83,11 @@ DONE_CARD = opt("DONE_CARD", True)
 DONE_CARD_MS = opt("DONE_CARD_MS", 2500)
 DONE_JUMP = opt("DONE_JUMP", True)
 DONE_LED = opt("DONE_LED", True)
+# The theme's pet: its own screen after the tabs (X feeds, Y plays; finished turns are
+# treats), and on the overview below the rows when there's room, in the mood of the most
+# urgent state.
+PET_SCREEN = opt("PET_SCREEN", True)
+PET_ON_OVERVIEW = opt("PET_ON_OVERVIEW", True)
 DONE_FRESH_S = 60  # a tab that finished this recently still counts as new after a reconnect
 SHOW_CONTEXT = opt("SHOW_CONTEXT", True)
 SHOW_IDLE = opt("SHOW_IDLE_WORKSPACES", True)
@@ -97,7 +103,7 @@ JUMP_IDLE_MS = opt("DONE_JUMP_IDLE_S", 30) * 1000
 BACK_HOLD_MS = 500  # hold the next button this long to go back instead
 DIM_LEVEL = opt("DIM_LEVEL", 0.25)
 
-T = themes.load(opt("THEME", "hoodie"), FPS)
+T = themes.load(opt("THEME", "matrix_hacker"), FPS)
 # The nav row (screen dots, <X Y>) sits by the nav buttons, the action chips by the others.
 if NAV_ON_TOP:
     TOP, FOOT = 16, H - 26  # content starts below the nav row, ends above the action row
@@ -162,6 +168,9 @@ scroll = {}  # workspace id -> first visible line of the agent's reply
 reply_box: tuple = ()  # (x, y, w, h, lines, first, rows) of the scrollable reply on screen
 timer_box: tuple = ()  # (y, d) where the decision countdown + bar are drawn
 heal_at = None  # glitch tears: re-render at this tick
+pet = Pet(time.ticks_ms())
+PET = {"id": "~pet", "wid": "~pet", "n": "pet", "wn": "pet", "s": "idle", "d": [], "pet": 1}
+pet_redraw_at = None  # a feed/play reaction ends: re-render then
 
 
 def apply(snap):
@@ -180,6 +189,8 @@ def apply(snap):
     seen = set()
     shown = []
     finished_now = completion.update(snap.get("w", ()), DONE_FRESH_S)
+    if finished_now:
+        pet.treat(now, len(finished_now))
     for w in snap.get("w", ()):
         ds = []
         for d in w.get("d", ()):
@@ -210,7 +221,7 @@ def apply(snap):
         if rid not in seen:
             del decisions[rid]
     workspaces = shown
-    screens = [None] + workspaces
+    screens = [None] + workspaces + ([PET] if PET_SCREEN else [])
     cur = 0
     for i, w in enumerate(screens):
         if w and w["id"] == keep:
@@ -368,6 +379,9 @@ def press(right):
             else:
                 open_tab(picked())
             return
+        if screens[cur].get("pet"):
+            pet_press(right)
+            return
         if right:
             scroll_reply()
         else:
@@ -406,7 +420,7 @@ def scroll_reply():
 
 
 def openable(w):
-    return can_open and w is not None and w["id"] != "?" and host_ok()
+    return can_open and w is not None and w["id"] != "?" and not w.get("pet") and host_ok()
 
 
 def open_tab(w=None):
@@ -626,6 +640,9 @@ def draw_overview():
     if quiet:
         T.pet("sleep" if not workspaces else "idle", W // 2, FOOT - 34, 3, frame, "ui",
               y, FOOT)
+    elif PET_ON_OVERVIEW and FOOT - y >= 64:  # room below the rows: the pet shares the mood
+        mood = "ask" if asks else "err" if fails else "ok" if turns else "work"
+        T.pet(mood, W // 2, (y + FOOT) // 2, 3, frame, "ui", y, FOOT)
     if not workspaces:
         return ("", "")
     more = len(workspaces) > 1
@@ -752,6 +769,39 @@ def draw_idle(w, y):
     if w["s"] == "ask":
         gfx.centre("answer in the terminal", FOOT - 14, T.warn, bg=T.bg)
     return labels
+
+
+def pet_press(right):
+    """Pet screen: X feeds, Y plays. The reaction shows until pet_redraw_at."""
+    global dirty, pet_redraw_at
+    now = time.ticks_ms()
+    if right:
+        pet.play(now)
+    else:
+        pet.feed(now)
+    pet_redraw_at = pet.react_until
+    dirty = True
+
+
+def draw_pet():
+    """The pet's own screen: the theme's pet big, how it's doing, food and fun, treats."""
+    now = time.ticks_ms()
+    busy = any(w["s"] == "run" for w in workspaces)
+    y = TOP + 4
+    gfx.centre("YOUR PET", y, T.fg, 2, bg=T.bg)
+    y += 22
+    T.pet(pet.mood(now, busy), W // 2, y + 56, 6, frame, "ui", y, y + 112)
+    y += 116
+    gfx.centre(gfx.fit(pet.status(now, busy), W - 12, 2), y, T.text, 2, bg=T.bg)
+    y += 24
+    for label, v, pen in (("food", pet.food, T.ok), ("fun", pet.fun, T.info)):
+        gfx.text(label, 12, y, T.dim, bg=T.bg)
+        gfx.bar(52, y + 1, W - 64, 10, v / 100, pen, T.line)
+        y += 18
+    T.panel(4, y + 4, W - 8, 34)
+    gfx.text("treats: {} finished turns".format(pet.treats), 10, y + 9, T.text)
+    gfx.text("together for " + dur(pet.age_s(now)), 10, y + 23, T.dim)
+    return (("feed", T.ok), ("play", T.info))
 
 
 def draw_timer(d, now, y):
@@ -921,7 +971,9 @@ def render():
     else:
         T.backdrop("ui")
         gfx.mark(True)
-        labels = draw_overview() if screens[cur] is None else draw_workspace(screens[cur])
+        w = screens[cur]
+        labels = draw_overview() if w is None else draw_pet() if w.get("pet") else \
+            draw_workspace(w)
         chrome(labels)
         if host_note or overflow_note:
             gfx.centre(gfx.fit(host_note or overflow_note, W - 12), FOOT - 30,
@@ -980,7 +1032,7 @@ def screen_kind():
 
 def run():
     global last_host, dirty, frame, tick, boot_until, dimmed, popup, hold_t0, hold_d, heal_at
-    global last_input
+    global last_input, pet_redraw_at
     display.set_backlight(BACKLIGHT)
     led_update(force=True)
     start = time.ticks_ms()
@@ -1074,6 +1126,8 @@ def run():
         sec = time.time()
         if sec != last_sec:  # countdowns tick even with ANIMATE off
             last_sec = sec
+            if sec % 20 == 0 and screens[cur] and screens[cur].get("pet"):
+                dirty = True  # food and fun drop by the minute
             if boot_until is not None:
                 dirty = True
             elif timer_box and not popup and current() is timer_box[1]:
@@ -1084,6 +1138,9 @@ def run():
                 else:
                     draw_timer(td, now, ty)
                     display.update()
+        if pet_redraw_at is not None and time.ticks_diff(now, pet_redraw_at) >= 0:
+            pet_redraw_at = None
+            dirty = True
         if heal_at is not None and tick >= heal_at:
             heal_at = None
             dirty = True

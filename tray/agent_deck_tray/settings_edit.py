@@ -75,8 +75,8 @@ def user_file(which):
     return userconfig.board_file() if which == "board" else userconfig.host_file()
 
 
-def _keys(path, name):
-    """The keys of the dict `name = {...}` in a source file, without running it."""
+def _dict(path, name):
+    """The dict `name = {...}` in a source file, without running it: {key: value source}."""
     try:
         tree = ast.parse(pathlib.Path(path).read_text())
     except (OSError, SyntaxError):
@@ -84,8 +84,23 @@ def _keys(path, name):
     for node in tree.body:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and any(
                 isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return [k.value for k in node.value.keys if isinstance(k, ast.Constant)]
+            return {k.value: v.value if isinstance(v, ast.Constant) else None
+                    for k, v in zip(node.value.keys, node.value.values, strict=True)
+                    if isinstance(k, ast.Constant)}
     return None
+
+
+def _keys(path, name):
+    d = _dict(path, name)
+    return list(d) if d is not None else None
+
+
+def aliases(which):
+    """Old names of choices that still work on the board: {option: {old: new}}."""
+    if which != "board":
+        return {}
+    themes = _dict(bridgepath.DEVICE / "theme.py", "ALIASES") or {}
+    return {"THEME": themes} if themes else {}
 
 
 def choices(which):
@@ -355,6 +370,7 @@ class Form:
     def __init__(self, which):
         self.which = which
         self.options = options(which)
+        self.aliases = aliases(which)
         self.reload()
 
     def reload(self):
@@ -364,8 +380,16 @@ class Form:
             self.user, self.error = {}, str(e)
 
     def value(self, opt):
+        """What the window shows. An old name (THEME = 'crt') shows as its new one; the
+        next save writes the new name."""
         v, ok = self.user.get(opt.name, (opt.default, True))
-        return opt.default if not ok else v
+        if not ok:
+            return opt.default
+        return self.aliases.get(opt.name, {}).get(v, v)
+
+    def saved(self, opt):
+        v, ok = self.user.get(opt.name, (opt.default, True))
+        return v if ok else opt.default
 
     def editable(self, opt):
         return not self.error and self.user.get(opt.name, (None, True))[1]
@@ -390,7 +414,7 @@ class Form:
             except ValueError as e:
                 errors.append("{}: {}".format(opt.label, e))
                 continue
-            if v != self.value(opt) or type(v) is not type(self.value(opt)):
+            if v != self.saved(opt) or type(v) is not type(self.saved(opt)):
                 out[opt.name] = v
         return out, errors
 

@@ -29,12 +29,12 @@ def test_choice_defaults_are_choices(board):
                                        "COLOR_DEPTH"}
     for o in picks:
         assert o.default in o.choices, o.name
-    assert "crt" in board["THEME"].choices and "ember" in board["PET_SKIN"].choices
+    assert "deep_ocean" in board["THEME"].choices and "ember" in board["PET_SKIN"].choices
 
 
 def test_parse_fields(board):
     bridge = {o.name: o for o in se.options("bridge")}
-    assert se.parse(board["THEME"], "crt") == "crt"
+    assert se.parse(board["THEME"], "paper_desk") == "paper_desk"
     assert se.parse(board["COLOR_DEPTH"], "8") == 8
     assert se.parse(board["HOLD_MS"], " 800 ") == 800
     assert se.parse(board["BACKLIGHT"], "0.5") == 0.5
@@ -49,19 +49,19 @@ def test_parse_fields(board):
 
 def test_save_keeps_comments_and_other_lines(tmp_path):
     f = tmp_path / "config.py"
-    f.write_text("# mine\nTHEME = 'daemon'  # night\n\nHOLD_MS = 900\nFPS = 30\n")
-    se.save("board", {"THEME": "crt"}, path=f)
-    assert f.read_text() == "# mine\nTHEME = 'crt'  # night\n\nHOLD_MS = 900\nFPS = 30\n"
+    f.write_text("# mine\nTHEME = 'deep_ocean'  # night\n\nHOLD_MS = 900\nFPS = 30\n")
+    se.save("board", {"THEME": "paper_desk"}, path=f)
+    assert f.read_text() == "# mine\nTHEME = 'paper_desk'  # night\n\nHOLD_MS = 900\nFPS = 30\n"
 
 
 def test_save_uncomments_the_template_line(tmp_path):
     f = tmp_path / "config.py"
     f.write_text(se.template("board"))
-    se.save("board", {"THEME": "crt", "BACKLIGHT": 0.5}, path=f)
+    se.save("board", {"THEME": "deep_ocean", "BACKLIGHT": 0.5}, path=f)
     text = f.read_text()
-    assert "\nTHEME = 'crt'\n" in text and "\n# THEME" not in text
+    assert "\nTHEME = 'deep_ocean'\n" in text and "\n# THEME" not in text
     assert "\nBACKLIGHT = 0.5  # 0.0 - 1.0\n" in text
-    assert se.current("board", f) == {"THEME": ("crt", True), "BACKLIGHT": (0.5, True)}
+    assert se.current("board", f) == {"THEME": ("deep_ocean", True), "BACKLIGHT": (0.5, True)}
 
 
 def test_save_appends_and_creates(tmp_path):
@@ -76,9 +76,9 @@ def test_save_appends_and_creates(tmp_path):
 
 def test_back_to_default_comments_it_out(tmp_path):
     f = tmp_path / "config.py"
-    f.write_text("THEME = 'crt'\nFPS = 30\n")
-    se.save("board", {"THEME": "hoodie"}, path=f)
-    assert f.read_text() == "# THEME = 'crt'\nFPS = 30\n"
+    f.write_text("THEME = 'deep_ocean'\nFPS = 30\n")
+    se.save("board", {"THEME": "matrix_hacker"}, path=f)
+    assert f.read_text() == "# THEME = 'deep_ocean'\nFPS = 30\n"
     assert se.current("board", f) == {"FPS": (30, True)}
 
 
@@ -114,17 +114,30 @@ def test_multiline_value_is_replaced_whole(tmp_path):
 
 def test_form_turns_fields_into_changes(tmp_path, monkeypatch):
     f = tmp_path / "config.py"
-    f.write_text("THEME = 'crt'\n")
+    f.write_text("THEME = 'deep_ocean'\n")
     monkeypatch.setattr(se, "user_file", lambda which: f)
     form = se.Form("board")
     by = {o.name: o for o in form.options}
-    assert form.value(by["THEME"]) == "crt" and form.value(by["FPS"]) == 60
-    assert form.changes({"THEME": "crt", "FPS": "60", "BIG_TEXT": True}) == ({}, [])
-    ok, msg = form.save({"THEME": "crt", "FPS": "nope"})
-    assert not ok and "FPS" in msg and f.read_text() == "THEME = 'crt'\n"
-    ok, msg = form.save({"THEME": "glitch", "BIG_TEXT": False})
+    assert form.value(by["THEME"]) == "deep_ocean" and form.value(by["FPS"]) == 60
+    assert form.changes({"THEME": "deep_ocean", "FPS": "60", "BIG_TEXT": True}) == ({}, [])
+    ok, msg = form.save({"THEME": "deep_ocean", "FPS": "nope"})
+    assert not ok and "FPS" in msg and f.read_text() == "THEME = 'deep_ocean'\n"
+    ok, msg = form.save({"THEME": "glitch_ghost", "BIG_TEXT": False})
     assert ok and "BIG_TEXT, THEME" in msg
-    assert se.current("board", f) == {"THEME": ("glitch", True), "BIG_TEXT": (False, True)}
+    assert se.current("board", f) == {"THEME": ("glitch_ghost", True),
+                                      "BIG_TEXT": (False, True)}
+
+
+def test_form_shows_an_old_theme_name_as_the_new_one(tmp_path, monkeypatch):
+    f = tmp_path / "config.py"
+    f.write_text("THEME = 'daemon'\n")
+    monkeypatch.setattr(se, "user_file", lambda which: f)
+    form = se.Form("board")
+    theme = next(o for o in form.options if o.name == "THEME")
+    assert form.value(theme) == "synthwave_daemon"
+    assert form.changes({"THEME": "synthwave_daemon"}) == ({"THEME": "synthwave_daemon"}, [])
+    form.save({"THEME": "synthwave_daemon"})
+    assert f.read_text() == "THEME = 'synthwave_daemon'\n"
 
 
 def test_form_with_a_broken_file(tmp_path, monkeypatch):

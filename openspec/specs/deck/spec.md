@@ -88,3 +88,26 @@ say hi by itself while it has no host.
 
 - **WHEN** the app restarts within HOST_TIMEOUT_S (15 s)
 - **THEN** the app learns the board's code version within a few seconds anyway
+
+### Requirement: Themes and the pet
+
+The deck SHALL offer seven themes, each with its own pet, named for what they show
+(`matrix_hacker`, `amber_terminal`, `synthwave_daemon`, `glitch_ghost`, `pocket_mono`,
+`deep_ocean`, `paper_desk`); the first names (`hoodie`, `crt`, `daemon`, `glitch`) SHALL still
+select their theme. The pet SHALL have its own screen after the tabs (X feeds, Y plays,
+finished agent turns are treats), and SHALL show on the overview below the rows when there is
+room, in the mood of the most urgent state. The pet screen SHALL never answer or open
+anything.
+
+#### Scenario: An old theme name
+
+- **WHEN** your board settings say `THEME = "daemon"`
+- **THEN** the deck shows the Synthwave Daemon theme, and the settings window shows
+  `synthwave_daemon`
+
+#### Scenario: Feeding the pet
+
+- **WHEN** you press X on the pet screen
+- **THEN** its food goes up, it looks happy for about a second and says "yum!"; nothing is
+  sent to the bridge
+

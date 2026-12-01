@@ -175,3 +175,44 @@ def test_next_pick_walks_the_rows_and_wraps():
     assert state.next_pick(rows, 2) == 1, "from the last row back to the first"
     assert state.next_pick(rows, 7) == 1, "a tab that went away: start over"
     assert state.next_pick([], 1) is None
+
+
+@pytest.fixture
+def quick_pet(monkeypatch):
+    # the test clock wraps at 65536 ms: shorter steps than the board's minutes
+    monkeypatch.setattr(state.Pet, "FOOD_MS", 1000)
+    monkeypatch.setattr(state.Pet, "FUN_MS", 1500)
+
+
+def test_pet_needs_drop_and_buttons_refill():
+    p = state.Pet(0)  # board timings: no decay within these few seconds
+    assert p.mood(0, busy=False) == "idle" and p.status(0, False) == "happy"
+    p.food, p.fun = 15, 50
+    assert p.mood(0, False) == "ask" and "hungry" in p.status(0, False)
+    p.food = 5
+    p.play(0)
+    assert p.reacting(0) == "hungry" and p.fun == 50, "too hungry to play"
+    p.food = 15
+    p.feed(10)
+    assert p.food == 40 and p.reacting(10) == "fed" and p.mood(10, False) == "ok"
+    assert p.reacting(10 + state.Pet.REACT_MS) is None
+    p.food = 100
+    p.feed(20)
+    assert p.reacting(20) == "full" and p.food == 100
+    p.fun = 10
+    assert p.mood(20 + state.Pet.REACT_MS, False) == "sleep"
+    p.play(3000)
+    assert p.fun == 30 and p.food == 97, "playing costs a little food"
+    assert p.mood(3000 + state.Pet.REACT_MS, True) == "work"
+
+
+def test_pet_decays_and_takes_treats(quick_pet):
+    p = state.Pet(0)
+    p.tick(state.Pet.FOOD_MS - 1)
+    assert p.food == 80
+    p.tick(state.Pet.FOOD_MS)
+    assert p.food == 79, "one step per FOOD_MS"
+    p.treat(state.Pet.FOOD_MS, 2)
+    assert p.treats == 2 and p.food == 99 and p.fun == 90
+    p.treat(state.Pet.FOOD_MS, 5)
+    assert p.food == 100 and p.fun == 100, "capped"

@@ -23,7 +23,7 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 
 | Option | Default | What it does |
 |---|---|---|
-| `THEME` | `"hoodie"` | `hoodie` (hooded hacker, Matrix rain with cyan/magenta/amber glyphs), `crt` (amber terminal robot, scanlines), `daemon` (horned daemon, synthwave grid), `glitch` (invader ghost, RGB split, static) |
+| `THEME` | `"matrix_hacker"` | `matrix_hacker` (hooded hacker, Matrix rain with cyan/magenta/amber glyphs), `amber_terminal` (amber terminal robot, scanlines), `synthwave_daemon` (horned daemon, synthwave grid), `glitch_ghost` (invader ghost, RGB split, static), `pocket_mono` (handheld-console greens, pixel cat, clouds), `deep_ocean` (navy water, octopus, bubbles), `paper_desk` (light: ruled paper, ink-blue text, a sprout). The first names `hoodie`, `crt`, `daemon` and `glitch` still work. Pictures: [README](../README.md#everyday-use) |
 | `BIG_TEXT` | `True` | Replies, prompts, requests and answers in the 8x16 font (~30 characters per line). `False` = 6x12 (~38 per line, more fits). Labels and chips are always 6x12 |
 | `ANIMATE` | `True` | Animate the background and the pet. `False` = redraw only on changes; countdowns still tick each second |
 | `FPS` | `60` | Background frames per second. Only cells the UI doesn't cover are redrawn (1-3 ms) plus the 19.5 ms push, so 45-50 fps is the real ceiling |
@@ -32,6 +32,8 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 | `BOOT_MIN_MS` | `1500` | Minimum time the boot screen stays up |
 | `SHOW_CONTEXT` | `True` | Show what led to a decision (agent's last message) and, per workspace, your last prompt and the agent's last reply. The bridge's `CONTEXT` must also be on |
 | `SHOW_IDLE_WORKSPACES` | `True` | List agent tabs with nothing running and nothing to answer |
+| `PET_SCREEN` | `True` | The pet's own screen after the tabs: X feeds, Y plays, finished turns are treats. It lives in RAM, so a restart starts a fresh pet |
+| `PET_ON_OVERVIEW` | `True` | The pet below the overview's rows when there's room, in the mood of the most urgent state |
 | `JUMP_TO_DECISION` | `True` | Switch to a tab when it gets a new decision |
 | `ARM_MS` | `700` | A decision that just came on screen ignores action buttons for this long, so a press meant for the previous screen can't answer it |
 | `HOLD_MS` | `600` | Allow / approve need the right action button (Y by default) held this long. Deny stays a tap. `0` = a tap allows too |

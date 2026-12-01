@@ -6,10 +6,9 @@ screen, for `make shot PAGE=...`:
 
     Agents (overview)  Ask (permission)  Question  Multi (2 questions, multi-select)
     Plan  Busy (working, with context)  Done (finished: your turn)  Failed  Idle  Boot  NoHost
-    Service
+    Service  Pet (the pet's screen)  Few (overview with two tabs: room for the pet)
 
-Theme override for one shot: --setup "m.T = app.theme('crt')" (before the page call runs,
-use app.page(name, theme='crt')).
+Theme override for one shot: --setup "app.page('Agents', theme_name='deep_ocean')".
 """
 
 import json
@@ -42,7 +41,7 @@ SAMPLE = {"t": "s", "w": [
      "u": "", "m": "", "t": "",
      "d": [{"r": "R5", "k": "q", "a": "opencode", "left": 104, "c": "",
             "q": [{"h": "Theme", "p": "Default theme?", "m": False,
-                   "o": ["hoodie", "crt", "daemon", "glitch"]},
+                   "o": ["matrix hacker", "amber terminal", "deep ocean", "paper desk"]},
                   {"h": "Extras", "p": "Which effects should stay on?", "m": True,
                    "o": ["matrix rain", "scanlines", "glitch tears", "LED"]}]}]},
     {"id": "W3", "n": "Garden planner", "s": "run", "p": "claude - Running", "a": "claude",
@@ -94,6 +93,9 @@ HERDR = {"t": "s", "w": [
 ]}
 SCREENS.update({"HerdrAgents": None, "HerdrBusy": "t1"})
 
+# Two busy tabs: the overview has room for the pet below its rows. page('Agents', FEW)
+FEW = {"t": "s", "w": [HERDR["w"][0], HERDR["w"][1]]}
+
 
 def theme(name):
     main.T = themes.load(name)
@@ -116,6 +118,10 @@ def page(name, snap=None, theme_name=None, frame=0):
             main.boot_until = time.ticks_add(time.ticks_ms(), main.BOOT_MIN_MS // 2)
             main.last_host = None
         return main.screens[0]
+    if name == "Pet":
+        main.pet.treats, main.pet.food, main.pet.fun = 12, 70, 45
+        main.cur = len(main.screens) - 1
+        return main.screens[main.cur]
     want = SCREENS[name]
     for i, w in enumerate(main.screens):
         if (w["id"] if w else None) == want:

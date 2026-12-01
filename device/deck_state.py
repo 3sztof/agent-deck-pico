@@ -229,3 +229,90 @@ def led_colour(now, level, host, decision_left, asks, err_new, done_new, running
     if running and working:
         return (0, 0, k // 4)
     return (0, 0, 0)
+
+
+class Pet:
+    """The pet screen's needs, 0..100: food and fun drop slowly; X feeds, Y plays, and every
+    finished agent turn is a treat. Kept in RAM only: a restart starts a fresh pet."""
+
+    FOOD_MS = 120000  # food drops by 1 every 2 min
+    FUN_MS = 90000  # fun by 1 every 1.5 min
+    REACT_MS = 1400  # how long a reaction (bounce, "yum") lasts
+
+    def __init__(self, now):
+        self.born = self.t_food = self.t_fun = now
+        self.food = self.fun = 80
+        self.treats = 0
+        self.react = None
+        self.react_until = now
+
+    def tick(self, now):
+        n = time.ticks_diff(now, self.t_food) // self.FOOD_MS
+        if n > 0:
+            self.food = max(0, self.food - n)
+            self.t_food = time.ticks_add(self.t_food, n * self.FOOD_MS)
+        n = time.ticks_diff(now, self.t_fun) // self.FUN_MS
+        if n > 0:
+            self.fun = max(0, self.fun - n)
+            self.t_fun = time.ticks_add(self.t_fun, n * self.FUN_MS)
+
+    def _react(self, what, now):
+        self.react = what
+        self.react_until = time.ticks_add(now, self.REACT_MS)
+
+    def feed(self, now):
+        self.tick(now)
+        if self.food >= 100:
+            self._react("full", now)
+        else:
+            self.food = min(100, self.food + 25)
+            self._react("fed", now)
+
+    def play(self, now):
+        self.tick(now)
+        if self.food < 10:
+            self._react("hungry", now)
+        else:
+            self.fun = min(100, self.fun + 20)
+            self.food = max(0, self.food - 3)
+            self._react("play", now)
+
+    def treat(self, now, n=1):
+        """n agent turns just finished."""
+        self.tick(now)
+        self.treats += n
+        self.food = min(100, self.food + 10 * n)
+        self.fun = min(100, self.fun + 5 * n)
+
+    def reacting(self, now):
+        if self.react and time.ticks_diff(self.react_until, now) > 0:
+            return self.react
+        return None
+
+    def age_s(self, now):
+        return max(0, time.ticks_diff(now, self.born) // 1000)
+
+    def mood(self, now, busy):
+        """The theme pet's mood: idle, work, ask (hungry), sleep (bored), ok (happy)."""
+        self.tick(now)
+        r = self.reacting(now)
+        if r:
+            return {"fed": "ok", "play": "ok", "full": "idle", "hungry": "ask"}[r]
+        if self.food < 20:
+            return "ask"
+        if self.fun < 20:
+            return "sleep"
+        return "work" if busy else "idle"
+
+    def status(self, now, busy):
+        r = self.reacting(now)
+        if r:
+            return {"fed": "yum!", "play": "wheee!", "full": "I'm full",
+                    "hungry": "too hungry to play"}[r]
+        if self.food < 20:
+            return "hungry: feed me"
+        if self.fun < 20:
+            return "bored: play with me"
+        if busy:
+            return "helping your agents"
+        return "happy" if self.food >= 60 and self.fun >= 60 else "doing fine"

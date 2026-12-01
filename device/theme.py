@@ -1,4 +1,6 @@
-"""agent-deck themes: pick one with config THEME = "hoodie" | "crt" | "daemon" | "glitch".
+"""agent-deck themes: pick one with config THEME (THEMES below). The names say what you see:
+matrix_hacker, amber_terminal, synthwave_daemon, glitch_ghost, pocket_mono, deep_ocean,
+paper_desk. The first names (hoodie, crt, daemon, glitch) still work (ALIASES).
 
 A theme is the look of every screen: colour roles, the pixel-art pet and its moods,
 backdrops, panel and title styles, and the boot / service / no-host screens. The deck code
@@ -119,7 +121,7 @@ class Theme:
         gfx.draw_runs(r, x, y, s)
 
     def mood_decor(self, mood, x, y, w, h, s, frame):
-        sc = max(1, s // 2)
+        sc = min(2, max(1, s // 2))  # a big pet keeps small decor
         if mood == "ask":
             if frame % 2 == 0:
                 gfx.text("!", x + w - s, y - 3 * sc, self.warn, sc * 2)
@@ -208,7 +210,7 @@ class Theme:
 class Hoodie(Theme):
     """Faceless hacker in a hood behind a sticker-covered laptop; Matrix rain with colour."""
 
-    name = "hoodie"
+    name = "matrix_hacker"
     title = "AGENT-DECK"
     prompt = "root@deck:~#"
     boot_lines = (("root@deck:~# ./agent-deck", "fg"), ("[ ok ] usb cdc link", "dim"),
@@ -294,7 +296,7 @@ class Hoodie(Theme):
 class CRT(Theme):
     """Amber phosphor terminal robot with an antenna; C64-style boot."""
 
-    name = "crt"
+    name = "amber_terminal"
     title = "AGENT DECK"
     prompt = ">"
     boot_lines = (("READY.", "fg"), ('LOAD "DECK",8,1', "fg"), ("SEARCHING FOR CMUX", "dim"),
@@ -382,7 +384,7 @@ class CRT(Theme):
 class Daemon(Theme):
     """Horned Unix daemon with a tail on a synthwave grid."""
 
-    name = "daemon"
+    name = "synthwave_daemon"
     title = "agent-deck"
     prompt = "~$"
     boot_lines = (("~$ summon agent-deck", "fg"), ("binding /dev/cu.usbmodem", "dim"),
@@ -494,7 +496,7 @@ class Daemon(Theme):
 class Glitch(Theme):
     """Space-invader ghost with an RGB split; static and torn scanlines."""
 
-    name = "glitch"
+    name = "glitch_ghost"
     title = "AGENT_DECK"
     prompt = "[sys]"
     boot_lines = (("[sys] boot sequence", "fg"), ("[sys] cdc link: up", "dim"),
@@ -582,8 +584,320 @@ class Glitch(Theme):
             gfx.slices(7, 23)
 
 
-THEMES = {"hoodie": Hoodie, "crt": CRT, "daemon": Daemon, "glitch": Glitch}
+class PocketMono(Theme):
+    """Handheld-console look: four shades of green, a pixel cat, clouds drifting by."""
+
+    name = "pocket_mono"
+    title = "AGENT DECK"
+    prompt = "P1>"
+    boot_lines = (("PRESS START", "fg"), ("LINK CABLE: OK", "dim"), ("SAVE FILE 1", "dim"),
+                  ("FINDING CMUX", "info"))
+
+    def __init__(self, fps=30):
+        super().__init__(fps)
+        # the four shades, darkest to lightest: everything is one of them, plus the urgent
+        # colours (a request or a failure has to stand out, even here)
+        k0, k1, k2, k3 = P(15, 56, 15), P(48, 98, 48), P(139, 172, 15), P(155, 188, 15)
+        self.shades = (k0, k1, k2, k3)
+        self.bg, self.panel_pen, self.line = k0, P(26, 74, 26), k1
+        self.fg, self.text, self.dim = k3, P(200, 220, 140), P(110, 150, 40)
+        self.ok, self.warn, self.err = k3, P(255, 200, 40), P(255, 90, 70)
+        self.info, self.plan = P(170, 230, 120), P(200, 230, 90)
+        self.done = self.info
+        self.pal = {"k": k0, "b": k2, "B": k3, "s": k1, "e": k0, "n": P(255, 140, 120),
+                    "a": self.warn, "r": self.err, "g": P(220, 255, 160), "d": k1}
+        self.rows = (
+            "................",
+            "..b.........b...",
+            "..bb.......bb...",
+            "..bBbbbbbbbBb...",
+            "..bBBBBBBBBBb...",
+            ".bBBBBBBBBBBBb..",
+            ".bBBeeBBBeeBBb..",
+            ".bBBeeBBBeeBBb..",
+            ".bBBBBBnBBBBBb..",
+            "..bBBBsBsBBBb...",
+            "...bbbbbbbbb....",
+            "...bBBBBBBBb..b.",
+            "..bBBBBBBBBBbbb.",
+            "..bBBBBBBBBBb...",
+            "..bBBb...bBBb...",
+            "..bbb.....bbb...",
+        )
+        eyes = (6, "BBBBBBBBBB", 2), (7, "BBBBBBBBBB", 2)
+        self.walk = ((14, "bBBb..bBBb", 2), (11, "..", 13), (10, "b", 14))
+        self.moods = {
+            "idle": ((), ()),
+            "blink": (((6, "BBBBBBBBBB", 2), (7, "BBddBBBddB", 2)),),
+            "work": (((6, "BBBBBBBBBB", 2), (7, "BBeeBBBeeB", 2)),
+                     ((6, "BBBBBBBBBB", 2), (7, "BBBeeBBBee", 2))),
+            "ask": (((6, "BBaaBBBaaB", 2), (7, "BBaaBBBaaB", 2)),
+                    ((5, "BBaaBBBaaBB", 2), (6, "BBaaBBBaaB", 2))),
+            "sleep": (eyes + ((7, "BBddBBBddB", 2),),) * 2,
+            "ok": (((6, "BgBBBBBgBB", 2), (7, "gBgBBBgBgB", 2)),) * 2,
+            "err": (((6, "BrBrBBrBrB", 2), (7, "BBrBBBBrBB", 2)),) * 2,
+        }
+        self.cloud = [10, 140, 230]  # x of each cloud, scrolled left
+
+    def heading(self, s, y, scale=2, x=None):
+        x = (W - gfx.width(s, scale)) // 2 if x is None else x
+        gfx.text(s, x + 1, y + 1, self.shades[1], scale)
+        gfx.text(s, x, y, self.fg, scale)
+
+    def panel(self, x, y, w, h, edge=None):
+        gfx.rect(x, y, w, h, self.panel_pen)
+        e = edge if edge is not None else self.shades[2]
+        gfx.box(x, y, w, h, e)
+        gfx.rect(x + 2, y + h, w - 2, 2, self.shades[1])  # a hard drop shadow
+
+    def _clouds(self, kind, erase=False):
+        """Three blocky clouds near the top, in cells that are free."""
+        # "ui": low on the screen, clear of the heading and the first rows
+        rows = (2, 5, 9) if kind == "full" else (19, 23, 26)
+        for i, x in enumerate(self.cloud):
+            r = rows[i]
+            for dx, dy, w in ((0, 0, 3), (-1, 1, 5)):
+                for c in range(w):
+                    cc = (x // 10 + dx + c) % gfx.COLS
+                    rr = r + dy
+                    if rr < gfx.ROWS and gfx.free(cc, rr):
+                        gfx.display.set_pen(self.bg if erase else self.shades[1])
+                        gfx.display.rectangle(2 + 10 * cc, 10 * rr + 2, 7, 6)
+
+    def backdrop(self, kind):
+        gfx.rect(0, 0, W, H, self.bg)
+        for y in range(H - 6, H, 2):  # the ground line
+            gfx.rect(0, y, W, 1, self.shades[1])
+        self._clouds(kind)
+
+    def step(self, kind, t):
+        if t % max(1, self.fps // 2):  # clouds move one cell twice a second
+            return 0
+        self._clouds(kind, erase=True)
+        self.cloud = [(x - 10) % (gfx.COLS * 10) for x in self.cloud]
+        self._clouds(kind)
+        return 1
+
+
+class DeepOcean(Theme):
+    """Calm deep water: navy and teal, a small octopus, bubbles rising past."""
+
+    name = "deep_ocean"
+    title = "agent deck"
+    prompt = "~>"
+    boot_lines = (("~> descending", "fg"), ("pressure: nominal", "dim"),
+                  ("sonar: usb cdc", "dim"), ("~> pinging cmux", "info"))
+
+    def __init__(self, fps=30):
+        super().__init__(fps)
+        self.bg, self.panel_pen, self.line = P(2, 14, 34), P(6, 30, 60), P(20, 90, 120)
+        self.fg, self.text, self.dim = P(80, 230, 220), P(210, 240, 245), P(70, 130, 160)
+        self.ok, self.warn, self.err = P(90, 240, 170), P(255, 200, 70), P(255, 90, 110)
+        self.info, self.plan = P(110, 190, 255), P(200, 150, 255)
+        self.done = self.info
+        self.deep = P(1, 8, 22)
+        self.bubble = (P(140, 220, 240), P(60, 140, 180), P(30, 90, 130))
+        self.pal = {"o": P(255, 120, 150), "O": P(255, 170, 190), "w": P(255, 255, 255),
+                    "e": P(20, 20, 50), "a": self.warn, "g": self.ok, "r": self.err,
+                    "d": P(180, 80, 110)}
+        self.rows = (
+            "................",
+            ".....oooooo.....",
+            "...ooOOOOOOoo...",
+            "..oOOOOOOOOOOo..",
+            "..oOOOOOOOOOOo..",
+            ".oOOwwOOOOwwOOo.",
+            ".oOOweOOOOweOOo.",
+            ".oOOOOOOOOOOOOo.",
+            ".oOOOOOddOOOOOo.",
+            "..oOOOOOOOOOOo..",
+            "..ooOooOOooOoo..",
+            ".o.o.oo..oo.o.o.",
+            ".o.o..o..o..o.o.",
+            "o..o..o..o..o..o",
+            "o...o.o..o.o...o",
+            "....o......o....",
+        )
+        self.walk = ((13, ".o.o..o..o..o.o.", 0), (14, ".o..o.o..o.o..o.", 0),
+                     (15, "o..............o", 0))
+        self.moods = {
+            "idle": ((), ()),
+            "blink": (((5, "OOOOOOOOOO", 3), (6, "OddOOOOddO", 3)),),
+            "work": (((6, "OewOOOOewO", 3),), ((6, "OweOOOOweO", 3), (8, "OOOOddOOOO", 3))),
+            "ask": (((5, "OwwOOOOwwO", 3), (6, "OaaOOOOaaO", 3)),
+                    ((5, "OaaOOOOaaO", 3), (6, "OwwOOOOwwO", 3))),
+            "sleep": (((5, "OOOOOOOOOO", 3), (6, "OddOOOOddO", 3)),) * 2,
+            "ok": (((5, "OgOOOOOOgO", 3), (6, "gOgOOOOgOg", 3)),) * 2,
+            "err": (((5, "OrOrOOrOrO", 3), (6, "OOrOOOOrOO", 3)),) * 2,
+        }
+        gfx.seed(5)
+        self.bubbles = [[gfx.rnd(gfx.COLS), gfx.rnd(gfx.ROWS), 1 + gfx.rnd(3)]
+                        for _ in range(9)]
+
+    def panel(self, x, y, w, h, edge=None):
+        gfx.rect(x, y, w, h, self.panel_pen)
+        gfx.box(x, y, w, h, edge if edge is not None else self.line)
+        if edge is None:
+            gfx.rect(x + 1, y + 1, w - 2, 1, self.dim)  # light from the surface
+
+    def _sea(self, x, y, w, h):
+        """The water: lighter at the top, darker towards the bottom, in 4 bands."""
+        bands = (self.bg, self.bg, self.deep, self.deep)
+        for i, pen in enumerate(bands):
+            y0, y1 = max(y, i * H // 4), min(y + h, (i + 1) * H // 4)
+            if y1 > y0:
+                gfx.display.set_pen(pen)
+                gfx.display.rectangle(x, y0, w, y1 - y0)
+
+    def backdrop(self, kind):
+        self._sea(0, 0, W, H)
+        for x in range(0, W, 40):  # sand ripples at the bottom
+            gfx.rect(x + 6, H - 4, 22, 1, self.line)
+        for b in self.bubbles:
+            self._bubble(b, True)
+
+    def restore(self, kind, x, y, w, h):
+        if w > 0 and h > 0:
+            self._sea(x, y, w, h)
+
+    def _bubble(self, b, on):
+        """One bubble in its 7x10 cell (the rain-cell grid), only when the cell is free."""
+        c, r, size = b
+        if not (0 <= r < gfx.ROWS) or not gfx.free(c, r):
+            return
+        x, y = 2 + 10 * c, 10 * r
+        self._sea(x, y, 7, 10)
+        if on:
+            gfx.display.set_pen(self.bubble[3 - size])
+            gfx.display.circle(x + 3, y + 5, size)
+            if size > 1:  # a ring: the water shows through
+                self._sea(x + 3, y + 5, 1, 1)
+
+    def step(self, kind, t):
+        drew = 0
+        for i, b in enumerate(self.bubbles):
+            if (t + i * 3) % max(1, self.fps // (2 + b[2])):
+                continue
+            self._bubble(b, False)
+            b[1] -= 1
+            if b[1] < 0:
+                b[0], b[1], b[2] = gfx.rnd(gfx.COLS), gfx.ROWS - 1, 1 + gfx.rnd(3)
+            self._bubble(b, True)
+            drew = 1
+        return drew
+
+
+class PaperDesk(Theme):
+    """A light theme for a bright desk: warm paper, ink-blue text, a sprout in a pot."""
+
+    name = "paper_desk"
+    title = "Agent Deck"
+    prompt = "note:"
+    boot_lines = (("note: open the notebook", "fg"), ("ruling the lines", "dim"),
+                  ("sharpening pencils", "dim"), ("note: calling cmux", "info"))
+
+    def __init__(self, fps=30):
+        super().__init__(fps)
+        self.bg, self.panel_pen, self.line = P(244, 238, 222), P(255, 252, 242), P(190, 182, 160)
+        self.fg, self.text, self.dim = P(30, 60, 140), P(40, 40, 52), P(120, 116, 104)
+        self.ok, self.warn, self.err = P(30, 140, 70), P(200, 110, 0), P(200, 40, 50)
+        self.info, self.plan = P(20, 110, 190), P(130, 60, 170)
+        self.done = self.info
+        self.rule, self.margin = P(214, 224, 238), P(240, 170, 170)
+        # darker agent colours: the shared ones are made for dark screens
+        self.agent_pens = {
+            "claude": P(200, 90, 20), "opencode": P(30, 110, 200), "pi": P(130, 70, 200),
+            "omp": P(0, 130, 140), "codex": P(60, 60, 70), "gemini": P(40, 90, 200),
+            "cursor": P(90, 90, 100), "copilot": P(40, 130, 60), "kiro": P(110, 60, 200)}
+        self.pal = {"l": P(60, 160, 70), "L": P(110, 200, 100), "s": P(50, 120, 50),
+                    "p": P(200, 100, 60), "P": P(230, 140, 90), "k": P(40, 40, 52),
+                    "a": self.warn, "g": self.ok, "r": self.err, "d": P(150, 140, 120),
+                    "w": P(255, 255, 255)}
+        self.rows = (
+            "......LL........",
+            ".....LllL..LL...",
+            "....LllllLLllL..",
+            "....LlllllllllL.",
+            ".....LlllLlllL..",
+            "......LLLsLLL...",
+            ".........s......",
+            "...PPPPPPPPPPP..",
+            "...PwkPPPPwkPP..",
+            "....PPPPPPPPP...",
+            "....PPPkkkPPP...",
+            "....PPPPPPPPP...",
+            ".....PPPPPPP....",
+            ".....ppppppp....",
+            "................",
+            "................",
+        )
+        self.walk = ((0, "...LL...", 4), (1, "..LllL.LL.", 4))
+        self.moods = {
+            "idle": ((), ()),
+            "blink": (((8, "PkkPPPPkkP", 4),),),
+            "work": (((8, "PPwkPPPPwk", 3),), ((8, "PwkPPPPwkP", 3), (10, "PPPPkPPP", 5))),
+            "ask": (((8, "PwaPPPPwaP", 3), (10, "PPPkkPPP", 5)),
+                    ((8, "PaaPPPPaaP", 3), (10, "PPPkkPPP", 5))),
+            "sleep": (((8, "PkkPPPPkkP", 4), (10, "PPPPPPP", 5)),) * 2,
+            "ok": (((8, "PgPPPPPgPP", 4), (10, "PPkPPPkP", 5), (11, "PPPkkkPP", 5)),) * 2,
+            "err": (((8, "PrPPPPPrPP", 4), (10, "PPPPPPPP", 5), (11, "PPkkkPPP", 5)),) * 2,
+        }
+        self.pencil = 0
+
+    def panel(self, x, y, w, h, edge=None):
+        gfx.rect(x + 2, y + 2, w, h, self.line)  # paper card with a soft shadow
+        gfx.rect(x, y, w, h, self.panel_pen)
+        gfx.box(x, y, w, h, edge if edge is not None else self.line)
+
+    def heading(self, s, y, scale=2, x=None):
+        x = (W - gfx.width(s, scale)) // 2 if x is None else x
+        gfx.text(s, x, y, self.fg, scale)
+        gfx.rect(x, y + gfx.height(scale) + 1, gfx.width(s, scale), 2, self.margin)
+
+    def _paper(self, x, y, w, h):
+        gfx.display.set_pen(self.bg)
+        gfx.display.rectangle(x, y, w, h)
+        gfx.display.set_pen(self.rule)
+        for yy in range(((y + 9) // 12) * 12 + 2, y + h, 12):  # ruled lines
+            gfx.display.rectangle(x, yy, w, 1)
+        if x < 22 <= x + w:
+            gfx.display.set_pen(self.margin)
+            gfx.display.rectangle(22, y, 1, h)
+
+    def backdrop(self, kind):
+        self._paper(0, 0, W, H)
+
+    def restore(self, kind, x, y, w, h):
+        if w > 0 and h > 0:
+            self._paper(x, y, w, h)
+
+    def step(self, kind, t):
+        """A pencil doodles a small wave along the bottom ruled line, then erases it."""
+        if t % max(1, self.fps // 8):
+            return 0
+        y = (H // 12 - 1) * 12 + 2
+        r = (y - 4) // 10
+        n = W // 4
+        i = self.pencil % (2 * n)
+        x = (i % n) * 4
+        self.pencil += 1
+        if not (gfx.free(x // 10, r) and gfx.free(x // 10, min(gfx.ROWS - 1, r + 1))):
+            return 0
+        if i < n:
+            gfx.display.set_pen(self.fg)
+            gfx.display.rectangle(x, y - 3 + (i % 4 if i % 8 < 4 else 4 - i % 4), 4, 1)
+        else:
+            self._paper(x, y - 4, 4, 9)
+        return 1
+
+
+THEMES = {"matrix_hacker": Hoodie, "amber_terminal": CRT, "synthwave_daemon": Daemon,
+          "glitch_ghost": Glitch, "pocket_mono": PocketMono, "deep_ocean": DeepOcean,
+          "paper_desk": PaperDesk}
+# The first names, so a config.py written before the renames still loads its theme.
+ALIASES = {"hoodie": "matrix_hacker", "crt": "amber_terminal", "daemon": "synthwave_daemon",
+           "glitch": "glitch_ghost"}
 
 
 def load(name, fps=30):
-    return THEMES.get(name, Hoodie)(fps)
+    return THEMES.get(ALIASES.get(name, name), Hoodie)(fps)

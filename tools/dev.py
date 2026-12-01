@@ -3,7 +3,7 @@
     uv run python tools/dev.py quiet               # hard reset with the deck NOT running
     uv run python tools/dev.py live                # hard reset into the deck
     uv run python tools/dev.py shot Ask            # framebuffer -> build/shots/Ask.png
-    uv run python tools/dev.py shot Agents --setup "app.page('Idle', theme_name='crt')"
+    uv run python tools/dev.py shot Agents --setup "app.page('Idle', theme_name='amber_terminal')"
     uv run python tools/dev.py run tools/deck-device/completion_test.py
 
 The board must run the deck (`make deploy`): device scripts import its main.py from flash.

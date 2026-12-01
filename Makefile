@@ -23,7 +23,7 @@ MPR := uv run --group dev mpremote connect $(PORT) resume
 DEV := uv run --group dev python tools/dev.py
 
 .PHONY: help setup firmware flash check stage deploy quiet live shot deck test-host test-tray \
-	test cmux-setup cmux-check tui-check herdr-check herdr-app-check claude-hook run repl reset ls df fonts tray-install hooks scan demo release case
+	test cmux-setup cmux-check tui-check herdr-check herdr-app-check claude-hook run repl reset ls df fonts tray-install hooks scan demo demo-themes release case
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -137,6 +137,9 @@ case: ## Render the case parts to case/stl/ and the views to case/img/, then che
 
 demo: ## README screenshots + GIF (docs/demo/) from the board on made-up data (bridge stopped)
 	uv run --group dev python tools/demo.py
+
+demo-themes: ## README theme gallery (docs/demo/themes/) from the board (bridge stopped)
+	uv run --group dev python tools/demo.py --themes
 
 tray-install: ## Install the menu bar app from this checkout (uv tool) and start it at login
 	uv tool install --force ./tray

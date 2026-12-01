@@ -141,3 +141,30 @@ ms, Idle 74 -> 61 ms (hoodie). Free heap after the bench 118.0 -> 114.5 KB.
 The blitter only draws lit pixels, so text that isn't on a panel showed backdrop glyphs
 (Matrix rain) between its strokes. `gfx.text(..., bg=T.bg)` fills the text box first; every
 label drawn straight on the backdrop uses it.
+
+## Seven themes and the pet screen (2026-12-01, RGB565, FAST_SPI)
+
+`tools/deck-device/bench.py` on the board, after the three new themes (`pocket_mono`,
+`deep_ocean`, `paper_desk`), the renames and the pet screen. Full render (ms) / animation
+step incl. the 19.5 ms push (fps):
+
+| Theme | Agents | Ask | NoHost |
+|---|---|---|---|
+| matrix_hacker | 71 / 48 | 64 / 48 | 61 / 46 |
+| amber_terminal | 60 / 50 | 56 / 50 | 52 / 48 |
+| synthwave_daemon | 63 / 46 | 56 / 46 | 54 / 37 |
+| glitch_ghost | 72 / 49 | 64 / 50 | 83 / 45 |
+| pocket_mono | 61 / 51 | 55 / 51 | 52 / 51 |
+| deep_ocean | 65 / 50 | 56 / 50 | 48 / 50 |
+| paper_desk | 62 / 49 | 57 / 51 | 47 / 51 |
+
+- Free heap after the bench: 95.7 KB (114.5 KB on 2026-11-27, four themes). All theme classes
+  stay in one module; only the selected one is instantiated. Before adding more, measure
+  again: past ~60 KB free, load the theme module per theme instead.
+- The new backdrops are cheap because they move few cells: pocket_mono's clouds step twice a
+  second, deep_ocean's 9 bubbles one cell each at their own rate, paper_desk's pencil one
+  4 px segment.
+- The pet at scale 6 (pet screen) is ~5-9 ms per redraw at PET_FPS. `mood_decor` caps its
+  text scale at 2: at s // 2 = 3 the "ok" and "Z" decor covered the pet's face.
+- paper_desk is the only light theme: the shared AGENTS colours are made for dark screens,
+  so it has its own darker agent pens.
