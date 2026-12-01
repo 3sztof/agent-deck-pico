@@ -2,58 +2,60 @@
 
 ## Purpose
 
-Change the common board and bridge settings from the app's menus and CLI instead of editing
-files, while the user's settings files stay the one place those values live.
+Change board and bridge settings from a settings window instead of editing files, while the
+user's settings files stay the one place those values live.
 
 ## ADDED Requirements
 
-### Requirement: Board settings menu
+### Requirement: Settings windows
 
-The app SHALL offer the common board settings as menu items: radio items for choices
-(theme, mount, navigation buttons, brightness and dim-after steps) and checkboxes for on/off
-settings. The menu SHALL show the current value.
+The app SHALL offer a board settings window and a bridge settings window, listing every
+option of the defaults files grouped by section with its help text and current value: a
+checkbox for on/off options, a dropdown for options with a fixed set of values, and a text
+field for the rest. BACKEND and SESSION SHALL be left to the Mode menu.
 
 #### Scenario: Changing the theme
 
-- **WHEN** you choose Settings > Board > Theme > crt
-- **THEN** `THEME = "crt"` is in your board settings file
-- **AND** the app offers "Reinstall agent-deck on the board to apply", and after the install
-  the deck uses the crt theme
+- **WHEN** you choose crt under Theme in the board settings window and press Save and
+  install on board
+- **THEN** `THEME = 'crt'` is in your board settings file
+- **AND** the app installs the deck, after which the deck uses the crt theme
 
-### Requirement: Bridge settings menu
+#### Scenario: Changing a bridge setting
 
-The app SHALL offer the common bridge settings as menu items, and apply a change by
-restarting the bridge, without a board install.
+- **WHEN** you add a workspace name to Hide workspaces in the bridge settings window and
+  press Save and restart
+- **THEN** it is in HIDE_WORKSPACES in your bridge settings file, the app restarts, and the
+  workspace leaves the deck within a few seconds
 
-#### Scenario: Hiding a workspace
+#### Scenario: An invalid value
 
-- **WHEN** you tick a workspace under Settings > Bridge > Hide workspaces
-- **THEN** its name is added to HIDE_WORKSPACES in your bridge settings file and it leaves
-  the deck within a few seconds
+- **WHEN** you type `bright` as Backlight and save
+- **THEN** the window names the option and why, and the file is left as it was
 
 ### Requirement: Safe writes
 
-A change from a menu or the CLI SHALL update only that setting's line in the user's file,
-keeping every other line and comment, and SHALL never leave an invalid file.
+A change from the window SHALL update only the lines of the settings that changed, keeping
+every other line and comment, and SHALL never leave an invalid file.
 
 #### Scenario: A file you edited by hand
 
-- **WHEN** your board settings file has comments and three settings, and you change one
-  from the menu
+- **WHEN** your board settings file has comments and three settings, and you change one in
+  the window
 - **THEN** only that line changes; the comments and the other two settings are kept
+
+#### Scenario: Back to the default
+
+- **WHEN** you set an option back to its default value and save
+- **THEN** its line in your file is commented out
 
 #### Scenario: A file with a syntax error
 
 - **WHEN** your settings file doesn't parse
-- **THEN** the menu change is refused with a message naming the file and the line, and the
-  file is left as it was
+- **THEN** saving is refused with a message naming the file and the line, and the file is
+  left as it was
 
-### Requirement: Same settings from the CLI
+#### Scenario: A value set with code
 
-The app SHALL provide `agent-deck get [NAME]` and `agent-deck set NAME VALUE` for the same
-settings the menus cover, validating the value the same way.
-
-#### Scenario: Setting an unknown value
-
-- **WHEN** you run `agent-deck set THEME neon`
-- **THEN** it exits with an error listing the valid themes and changes nothing
+- **WHEN** your file sets an option with an expression or in an `if`
+- **THEN** the window shows that option as set in your file and doesn't change it

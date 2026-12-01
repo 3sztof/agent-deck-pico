@@ -58,7 +58,7 @@ your agents' hooks keep working in password mode. To undo: set Socket control mo
 | Only when needed | **Install agent-deck on the board** for a board without the deck; **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
 | **Board** | connection, the code version on the board, Install / Update / Reinstall agent-deck on the board, Flash firmware (new board) |
 | **Mode** | which multiplexer: Automatic (shows what it picked), herdr app, herdr (terminal), cmux-tui; cmux app on macOS. With any but the cmux app chosen: **Session**, the live sessions. Choosing one restarts the app |
-| **Settings** | Setup guide, Edit bridge settings, Edit board settings, Start at login, Check for updates, Open log, the app's version |
+| **Settings** | Setup guide, Board settings, Bridge settings, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
 
 **Omarchy with the Shibumi bar:** Shibumi keeps its own list of pinned tray icons, separate
@@ -83,9 +83,15 @@ changing them, use **Reinstall**.
 waits for the `RP2350` drive (hold BOOTSEL while plugging the board in), copies it and then
 installs the deck.
 
-**Edit bridge settings** and **Edit board settings** open `~/.config/agent-deck/settings.py` and
-`config.py` in your text editor, creating them with every option commented out
-([Configuration](../docs/configuration.md)).
+**Board settings** and **Bridge settings** open a settings window (`agent-deck settings
+board|bridge` from a terminal): every option of `device/config.py` / `host/settings.py`, grouped
+by section, with the file's comments as help. Saving changes only the lines of the options you
+changed in `~/.config/agent-deck/config.py` / `settings.py`, keeps your comments, and comments
+a line out when you set it back to the default. A file that doesn't load is refused, and an
+option your file sets with code is shown but not changed. **Save and install on board** asks
+the app to install the deck; **Save and restart** asks it to restart. **Open file** opens the
+file in your text editor, created with every option commented out. Without Tk (macOS) or
+GTK 3 (Linux) the menu items open the file directly ([Configuration](../docs/configuration.md)).
 
 ## Updating the app
 

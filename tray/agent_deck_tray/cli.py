@@ -7,6 +7,8 @@
                             show or set the multiplexer: auto, herdr-app, herdr, cmux-tui,
                             cmux-app
     agent-deck guide        open the setup guide
+    agent-deck settings board|bridge
+                            open the board's or the bridge's settings window
     agent-deck doctor       the setup guide's checks as text (no window needed)
     agent-deck connect claude|opencode|cmux
                             let the deck answer an agent (herdr app, herdr, cmux-tui) /
@@ -188,6 +190,24 @@ def cmd_guide(args):
     return guide.main()
 
 
+def cmd_settings(args):
+    from agent_deck_tray import guide
+
+    if not guide.available():
+        from agent_deck_tray import settings_edit
+
+        print(guide.MISSING + " Your settings file: {}".format(
+            settings_edit.ensure_file(args.which)))
+        return 1
+    if guide.MAC:
+        from agent_deck_tray import settings_window
+
+        return settings_window.main(args.which)
+    from agent_deck_tray import settings_gtk
+
+    return settings_gtk.main(args.which)
+
+
 def cmd_install(args):
     app = autostart.write_app(__version__)
     agent = autostart.enable_login()
@@ -244,6 +264,9 @@ def main(argv=None):
     m.add_argument("--session", help="herdr app, herdr or cmux-tui session (default: the "
                    "default one)")
     m.set_defaults(fn=cmd_mode)
+    s = sub.add_parser("settings", help="open a settings window")
+    s.add_argument("which", choices=("board", "bridge"))
+    s.set_defaults(fn=cmd_settings)
     c = sub.add_parser("connect", help="let the deck answer an agent")
     c.add_argument("agent", choices=("claude", "opencode", "cmux"))
     c.set_defaults(fn=cmd_connect)

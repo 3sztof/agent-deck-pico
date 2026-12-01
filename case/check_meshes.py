@@ -33,7 +33,8 @@ def main(stl_dir):
     front = trimesh.load(d / "agent-deck-front.stl")
     lo, hi = front.bounds[:, 2]
     if abs((hi - lo) - 7.5) > 0.05:
-        bad.append("front is {:.2f} mm thick, want 7.5 (5.5 plate + 2 mm insert posts)".format(hi - lo))
+        bad.append("front is {:.2f} mm thick, want 7.5 (5.5 plate + 2 mm insert posts)"
+                   .format(hi - lo))
     s = front.section(plane_origin=[0, 0, hi - 2.3], plane_normal=[0, 0, 1])
     plane, _ = s.to_2D()
     if sum(len(p.interiors) for p in plane.polygons_full) < 1:

@@ -1,20 +1,18 @@
 # Tasks
 
-## 1. Writing settings safely
+## 1. The model
 
-- [ ] 1.1 `tray/agent_deck_tray/settings_edit.py`: read the current value of a setting (user file, else default) and set one top-level assignment in place, keeping other lines and comments; refuses an unparsable file. Tests in `tray/tests/test_settings_edit.py` (replace, append, keep comments, refuse broken file, refuse non-literal)
-- [ ] 1.2 The options table (name, label, kind, choices, file, apply: board install or bridge restart) with validation against the defaults; tests that every entry names a real setting with a matching default type
+- [x] 1.1 `tray/agent_deck_tray/settings_edit.py`: options from the defaults files (name, default, help, section, choices), the user file's current values (read-only when set with code), and updating assignments in place (replace, uncomment the template line, append, comment out at the default; refuse a broken file). Tests in `tray/tests/test_settings_edit.py`
+- [x] 1.2 Parsing the window's fields (bool, choice, int, float, str, None, list of str; ranges) with tests; every choice default is in its choices
+- [x] 1.3 `host/settings.py`: section headers
 
-## 2. CLI
+## 2. Windows
 
-- [ ] 2.1 `agent-deck get [NAME]` and `agent-deck set NAME VALUE` on the table; tests in `tray/tests/test_settings_edit.py` for a valid set, an invalid value, an unknown name
+- [x] 2.1 `settings_window.py` (Tk, macOS): scrollable sections, Save, Save and install / Save and restart, Open file. Check on macOS with a screenshot
+- [ ] 2.2 `settings_gtk.py` (GTK 3, Linux), the same layout. Open it once on Linux
+- [x] 2.3 `agent-deck settings board|bridge`; Settings > Board settings... / Bridge settings... in the menu, falling back to the file when the window can't load
+- [x] 2.4 The `restart` request: the app restarts itself; test in `tray/tests/`
 
-## 3. Menus
+## 3. Docs
 
-- [ ] 3.1 Settings > Board and Settings > Bridge submenus from the table, showing current values; Settings > Advanced holds the two Edit items. Check on macOS by opening the menu; record in docs/kb/workflow.md
-- [ ] 3.2 Board change: write, then a "Reinstall agent-deck on the board to apply" item until the next install; bridge change: write and restart the bridge. Check both on the board (`make shot` after a theme change)
-- [ ] 3.3 Hide workspaces: checkboxes for the workspaces in the last snapshot plus the ones already hidden; check it hides one on the deck
-
-## 4. Docs
-
-- [ ] 4.1 docs/configuration.md: which options have a menu item and where; README "Settings" paragraph points to the menus first
+- [x] 3.1 README, tray/README.md, docs/configuration.md point to the windows first; docs/kb entry for what was checked

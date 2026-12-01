@@ -141,3 +141,16 @@ When to use what:
   (`{"t":"hey"}`) on every connection and every `HEY_S` (5 s) until the deck answers. After
   deploying cff59a9fe563, `agent-deck stop; agent-deck start` reported the version within 6 s.
   Decks older than "hey" ignore it, so they need one board update from the app first.
+
+## Settings windows (2026-12-01)
+
+- `agent-deck settings board|bridge` (Settings > Board settings / Bridge settings) is a
+  separate process like the guide: Tk on macOS (`settings_window.py`), GTK 3 on Linux
+  (`settings_gtk.py`), both on `settings_edit.Form`. The options come from `device/config.py`
+  and `host/settings.py` themselves (`# ---- section ----` lines group them), so a new option
+  needs no window code.
+- Checked on macOS (Tk 9.0, uv's Python 3.14): both windows render, scroll, and Save wrote
+  only the changed lines (a value set back to its default is commented out). Screenshots
+  with a throwaway `AGENT_DECK_CONFIG_DIR`, `screencapture -R` on the window's root position.
+- Not yet seen: the GTK window on Linux, and Save and install / Save and restart through a
+  running app (the `install_board` / `restart` requests are unit-tested only).

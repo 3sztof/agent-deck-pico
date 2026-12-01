@@ -26,7 +26,6 @@ from agent_deck_tray import (
     __version__,
     autostart,
     board,
-    bridgepath,
     firmware,
     icons,
     integrations,
@@ -219,12 +218,16 @@ class TrayApp:
             self.open_guide()
 
     def _take_request(self):
-        """Board actions the setup guide asked for (it can't use the serial port itself)."""
+        """What the setup guide or a settings window asked for (they can't use the serial
+        port or the bridge themselves)."""
         action = paths.take_request()
         if action == "install_board":
             self.install_board()
         elif action == "flash":
             self.flash_firmware()
+        elif action == "restart" and not self.busy:
+            log.info("bridge settings changed: restarting")
+            self.restart()
 
     def quit(self, *_):
         self.stop.set()
@@ -292,8 +295,8 @@ class TrayApp:
         items.append(Item("Mode: " + self.mode_text, submenu=self._mode_items()))
         items.append(Item("Settings", submenu=[
             Item("Setup guide...", self.open_guide),
-            Item("Edit bridge settings...", lambda: self.edit_settings("host")),
-            Item("Edit board settings...", lambda: self.edit_settings("board")),
+            Item("Board settings...", lambda: self.open_settings("board")),
+            Item("Bridge settings...", lambda: self.open_settings("bridge")),
             Item("Start at login", self.toggle_login, checked=autostart.login_enabled()),
             Item("Check for updates", self.check_updates_now),
             Item("Open log", lambda: autostart.open_path(paths.log_file())),
@@ -336,26 +339,21 @@ class TrayApp:
             self.restart()
         return choose
 
-    def edit_settings(self, which):
-        import userconfig
+    def open_settings(self, which):
+        """The settings window (a separate process, like the guide); the file in a text
+        editor when the window can't be shown here."""
+        from agent_deck_tray import guide
 
-        if which == "host":
-            path, defaults = userconfig.host_file(), bridgepath.HOST / "settings.py"
-            head = ("# Your Agent Deck bridge settings. Uncomment a line and change it; this "
-                    "file wins\n# over the defaults below. Restart Agent Deck afterwards "
-                    "(Quit, then open it again).\n# Mode and Session in the menu win over "
-                    "BACKEND and SESSION here.")
-        else:
-            path, defaults = userconfig.board_file(), bridgepath.DEVICE / "config.py"
-            head = ("# Your board settings. Uncomment a line and change it, then Board > "
-                    "Reinstall\n# agent-deck on the board. App updates keep this file.")
+        if guide.available():
+            subprocess.Popen([sys.executable, "-m", "agent_deck_tray", "settings", which],
+                             start_new_session=True)
+            return
+        from agent_deck_tray import settings_edit
+
         try:
-            if not path.exists():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(userconfig.template(defaults, head))
-            autostart.open_path(path, edit=True)
+            autostart.open_path(settings_edit.ensure_file(which), edit=True)
         except OSError as e:
-            self.notify("Could not open {}: {}".format(path, e))
+            self.notify("Could not open your {} settings: {}".format(which, e))
 
     def restart(self):
         """Start a new copy once this one has let go of the lock and the port."""

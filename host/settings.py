@@ -3,6 +3,7 @@
 # ~/.config/agent-deck/settings.py (the end of this file loads it). Command-line flags
 # override both: `bridge.py --help`. No secrets here; committed.
 
+# ---- connection ---------------------------------------------------------------------------
 # Which multiplexer: "herdr-app" (the Herdr desktop app, herdr-core), "herdr" (the herdr
 # terminal multiplexer), "cmux-app" (the macOS cmux app) or "cmux-tui". None = the one the
 # bridge runs in ($HC_TERMINAL_SOCKET, $CMUX_TUI_SOCKET, $HERDR_ENV), else the herdr app when
@@ -22,6 +23,7 @@ SESSION = None
 # Also settable with `make deck PORT=/dev/cu.usbmodem101`.
 PORT = None
 
+# ---- content ------------------------------------------------------------------------------
 # Send the agent's last message, your last prompt and the current tool to the deck, so a
 # decision shows what led to it. False = only titles, status and the decision itself.
 CONTEXT = True
@@ -47,6 +49,7 @@ SHOW_MODEL = True
 # Workspaces to leave off the deck: exact titles or substrings (case-insensitive).
 HIDE_WORKSPACES = []
 
+# ---- limits -------------------------------------------------------------------------------
 # At most this many screens: one per agent tab, plus workspaces without one (the deck has a
 # ~6 KB line buffer; context is trimmed and excess decisions stay in cmux).
 MAX_SCREENS = 8
@@ -58,12 +61,13 @@ MAX_DECISIONS = 3
 # HOST_TIMEOUT_S (15) without one, so keep this well below that.
 RESEND_S = 3.0
 
+# ---- debugging ----------------------------------------------------------------------------
 # Log every snapshot and the deck's own output to stderr.
 VERBOSE = False
 
 # ---- end of settings ----
 # Your own values go in ~/.config/agent-deck/settings.py (same names; the menu bar app's
-# Settings > Edit bridge settings creates it). They win over everything above.
+# Settings > Bridge settings writes it). They win over everything above.
 import userconfig  # noqa: E402
 
 userconfig.apply(globals())

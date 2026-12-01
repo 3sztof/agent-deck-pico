@@ -68,9 +68,9 @@ def setup_logging():
                         datefmt="%Y-%m-%d %H:%M:%S")
 
 
-# The setup guide (a separate process) asks the running app to do what needs the board's
-# serial port or the bridge: one small file, picked up within a second.
-REQUESTS = ("install_board", "flash")
+# The setup guide and the settings windows (separate processes) ask the running app to do
+# what needs the board's serial port or the bridge: one small file, picked up within a second.
+REQUESTS = ("install_board", "flash", "restart")
 
 
 def request_file():

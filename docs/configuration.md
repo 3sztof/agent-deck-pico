@@ -3,13 +3,15 @@
 Every option has a default, so you only set what you want to change. Your settings live in
 two files of your own, outside the app and the repo, so app updates and `git pull` keep them:
 
-| File | Changes | Open it with | Takes effect |
+| File | Changes | Change it with | Takes effect |
 |---|---|---|---|
-| `~/.config/agent-deck/settings.py` | the bridge on your computer (tables below: "Computer") | **Settings > Edit bridge settings** | after restarting the app (or `make deck`) |
-| `~/.config/agent-deck/config.py` | the board (tables below: "Board") | **Settings > Edit board settings** | after **Board > Reinstall agent-deck on the board** (or `make deploy`) |
+| `~/.config/agent-deck/settings.py` | the bridge on your computer (tables below: "Computer") | **Settings > Bridge settings** | **Save and restart** in that window (or restart the app, or `make deck`) |
+| `~/.config/agent-deck/config.py` | the board (tables below: "Board") | **Settings > Board settings** | **Save and install on board** in that window (or **Board > Reinstall agent-deck on the board**, or `make deploy`) |
 
-Opening one from the menu creates it with every option listed and commented out: uncomment
-a line and change the value. Both are Python, with the same names as the defaults in
+The settings windows list every option below with its explanation, and write only the lines
+of the options you change. **Open file** in a window opens the file itself, created with
+every option listed and commented out: uncomment a line and change the value. Values you set
+with code (an `if`, an expression) show in the window but are changed only in the file. Both are Python, with the same names as the defaults in
 `host/settings.py` and `device/config.py`. `$XDG_CONFIG_HOME` replaces `~/.config`. A file
 with a syntax error is skipped with a line in the log (bridge), or stops the board install
 with the error before anything is copied (board). `agent-deck status` shows which files exist.

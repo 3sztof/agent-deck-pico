@@ -6,8 +6,8 @@
 
 The app SHALL keep your settings in `~/.config/agent-deck/settings.py` (bridge) and
 `config.py` (board), kept across app updates and read by `make deck` and `make deploy` too.
-Common settings SHALL be changed from the Settings menus; opening the files directly SHALL
-be under Settings > Advanced.
+Settings > Board settings and Settings > Bridge settings SHALL open the settings windows;
+each window SHALL also open its file directly.
 
 #### Scenario: Board settings on install
 
@@ -15,8 +15,9 @@ be under Settings > Advanced.
 - **THEN** your `config.py` values are appended to the board's defaults
 - **AND** a file with a syntax error stops the install before anything is copied
 
-#### Scenario: An option without a menu item
+#### Scenario: Editing the file
 
-- **WHEN** you need an option the menus don't cover (for example HOLD_MS)
-- **THEN** Settings > Advanced > Edit board settings opens the file with every option
-  listed and commented out
+- **WHEN** you press Open file in a settings window, or the window can't be shown on this
+  machine
+- **THEN** the file opens in your text editor, created with every option listed and
+  commented out if it didn't exist

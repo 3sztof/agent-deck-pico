@@ -119,10 +119,11 @@ The deck only ever sends **allow once**, **deny**, **approve a plan with manual 
 screens: [Using the deck](docs/using.md). Which agents you can answer in each mode:
 [docs/setup.md](docs/setup.md#what-works-in-each-mode).
 
-**Settings.** **Settings > Edit bridge settings** and **Edit board settings** open your own
-settings files, `~/.config/agent-deck/settings.py` and `config.py`, with every option listed
-and commented out. App updates keep these files. Restart the app after a bridge change, and
-use **Board > Reinstall agent-deck on the board** after a board change. Every option:
+**Settings.** **Settings > Board settings** and **Bridge settings** open a window with every
+option, its explanation and its current value. **Save and install on board** applies board
+settings (about a minute); **Save and restart** applies bridge settings (a few seconds). The
+window writes your own files, `~/.config/agent-deck/config.py` and `settings.py`, which app
+updates keep; **Open file** opens them in your editor. Every option:
 [Configuration](docs/configuration.md).
 
 **Updates.** The app checks GitHub once a day and shows **Update Agent Deck to x.y.z** in the
