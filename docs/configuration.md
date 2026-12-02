@@ -58,6 +58,7 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 | `COLOR_DEPTH` | `16` | 16 = RGB565, 8 = RGB332 (half the RAM, colour banding) |
 | `FAST_SPI` | `True` | Display link at 75 MHz (19.5 ms per frame) instead of 24 MHz |
 | `PET_SKIN` | `"robot"` | Pet on the shared boot splash shown before the deck starts |
+| `MEM_LOG_S` | `0` | Debugging: every N seconds print `mem <free> largest <bytes>` (free heap, largest allocatable block). The bridge logs it with `VERBOSE`. Each sample briefly stalls the loop. `0` = off |
 
 ## Computer (`settings.py`)
 

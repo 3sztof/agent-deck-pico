@@ -85,6 +85,22 @@ def rnd(n):
     return (_seed >> 8) % n
 
 
+def largest_free():
+    """The largest block the heap can hand out now, in bytes (bisection; debugging only)."""
+    import gc
+
+    lo, hi = 0, 1 << 18
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        gc.collect()
+        try:
+            bytearray(mid)
+            lo = mid
+        except MemoryError:
+            hi = mid - 1
+    return lo
+
+
 def rect(x, y, w, h, pen):
     display.set_pen(pen)
     display.rectangle(x, y, w, h)

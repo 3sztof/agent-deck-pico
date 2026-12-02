@@ -83,6 +83,7 @@ DONE_CARD = opt("DONE_CARD", True)
 DONE_CARD_MS = opt("DONE_CARD_MS", 2500)
 DONE_JUMP = opt("DONE_JUMP", True)
 DONE_LED = opt("DONE_LED", True)
+MEM_LOG_S = opt("MEM_LOG_S", 0)  # debugging: print free heap every N s
 # The theme's pet: its own screen after the tabs (X feeds, Y plays; finished turns are
 # treats), and on the overview below the rows when there's room, in the mood of the most
 # urgent state.
@@ -1043,6 +1044,7 @@ def run():
     next_frame = start
     next_pet = start
     last_sec = -1
+    last_mem = -1
     next_led = start
     b_was = False
     while True:
@@ -1141,6 +1143,10 @@ def run():
         if pet_redraw_at is not None and time.ticks_diff(now, pet_redraw_at) >= 0:
             pet_redraw_at = None
             dirty = True
+        if MEM_LOG_S and sec != last_mem and sec % MEM_LOG_S == 0:  # VERBOSE bridges log it
+            last_mem = sec
+            gc.collect()
+            print("mem", gc.mem_free(), "largest", gfx.largest_free())
         if heal_at is not None and tick >= heal_at:
             heal_at = None
             dirty = True

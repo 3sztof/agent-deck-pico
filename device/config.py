@@ -113,3 +113,9 @@ COLOR_DEPTH = 16
 FAST_SPI = True
 # Pet used by the shared boot splash (lib/boot.py) before the deck starts.
 PET_SKIN = "robot"  # robot | cat | dragon | sprout | ghost | ember
+
+# ---- debugging ----------------------------------------------------------------------------
+# Every this many seconds print "mem <free> largest <bytes>" (free heap and the largest block
+# that can still be allocated); a VERBOSE bridge logs it. 0 = off. Each sample stalls the
+# loop briefly (a garbage collection per probe), so leave it off in daily use.
+MEM_LOG_S = 0
