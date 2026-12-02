@@ -9,6 +9,12 @@ firmware/*.uf2
 .DS_Store
 node_modules/
 
+# Agent skills that OpenSpec generates: `openspec init` writes them for your agent. The repo's
+# own skill (.agents/skills/pico-display-micropython) is tracked.
+.agents/skills/openspec*/
+.agents/skills/.openspec-target
+.claude/
+
 # Private words the PII hook blocks (workspace names, employer, aliases): local only.
 .pii-denylist
 

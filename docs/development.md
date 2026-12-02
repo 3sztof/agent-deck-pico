@@ -41,7 +41,10 @@ Features are planned with [OpenSpec](https://openspec.dev) (`npm install -g
 behave now; each planned change is a folder in `openspec/changes/` with a proposal, spec
 changes, a design and a task list. `openspec list` shows open changes, `openspec validate
 --all --strict` checks them. The agent skills (`openspec-propose`, `-apply-change`,
-`-archive-change`, ...) are in `.agents/skills/` (and linked from `.claude/skills/`).
+`-archive-change`, ...) are not in the repo: run `openspec init --tools <your agent>` once in
+the checkout (for example `--tools opencode` or `--tools claude`) and OpenSpec writes them for
+your agent version. `openspec update` refreshes them after an OpenSpec upgrade. They are
+gitignored. The project's own skill, `pico-display-micropython`, is tracked in `.agents/skills/`.
 
 ## Commands
 
