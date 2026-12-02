@@ -39,6 +39,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: "0.11.28"  # pinned: no "latest" lookup to time out
           python-version: ${{ matrix.python }}
           cache-dependency-glob: |
             uv.lock
@@ -72,6 +73,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: "0.11.28"  # pinned: no "latest" lookup to time out
           python-version: "3.13"
           cache-dependency-glob: tray/uv.lock
       - run: make test-tray
@@ -87,6 +89,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: "0.11.28"  # pinned: no "latest" lookup to time out
           python-version: "3.14"
           cache-dependency-glob: uv.lock
       - name: Install gitleaks ${{ env.GITLEAKS_VERSION }}
@@ -114,6 +117,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: "0.11.28"  # pinned: no "latest" lookup to time out
           python-version: "3.14"
           enable-cache: false
       - name: OpenSCAD ${{ env.OPENSCAD_VERSION }} (AppImage, checksum pinned)
@@ -159,6 +163,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: "0.11.28"  # pinned: no "latest" lookup to time out
           python-version: "3.14"
           enable-cache: false
       - name: uv build (sdist, then the wheel from it)
