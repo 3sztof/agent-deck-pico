@@ -34,6 +34,33 @@ def test_check_caches_a_day_and_keeps_old_answer_on_failure(tmp_path):
     assert json.loads(cache.read_text())["latest"] == "0.2.0"
 
 
+def test_latest_release_is_an_anonymous_request(monkeypatch):
+    seen = []
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"tag_name": "v1.2.3"}'
+
+    def urlopen(req, timeout):
+        seen.append(req)
+        return Resp()
+
+    def no_subprocess(*a, **kw):
+        raise AssertionError("the update check must not run gh or anything else")
+
+    monkeypatch.setattr(updates.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(updates.subprocess, "run", no_subprocess)
+    assert updates.latest_release(updates.REPO) == "1.2.3"
+    assert seen[0].full_url.endswith("/repos/3sztof/agent-deck-pico/releases/latest")
+    assert not seen[0].has_header("Authorization")
+
+
 def test_no_release_yet_means_no_update(tmp_path):
     r = updates.check(tmp_path / "u.json", fetch=lambda repo: None, now=lambda: 5.0)
     assert updates.available(r, "0.1.0") is None

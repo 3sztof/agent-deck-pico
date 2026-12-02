@@ -7,8 +7,8 @@ and the menu shows no update. Updating runs
 `uv tool install --force "git+https://github.com/...@v<version>#subdirectory=tray"` in a
 Terminal window, so you see what happens, and restarts the app afterwards.
 
-The private repo needs an authenticated GitHub request; without `gh` signed in (or once the
-repo is public, without anything) the check just finds nothing.
+The request is anonymous: no `gh`, no token. One check a day is far below GitHub's
+unauthenticated limit (60 an hour per IP).
 """
 
 import json
@@ -48,21 +48,9 @@ def is_newer(latest, current):
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
 
-def _token():
-    """gh's token for the private repo, if gh is signed in. Never logged."""
-    try:
-        r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return r.stdout.strip() if r.returncode == 0 else ""
-
-
 def latest_release(repo, timeout=10):
-    """Version of the repo's latest release ("0.2.0"), or None (none yet, offline, private)."""
+    """Version of the repo's latest release ("0.2.0"), or None (none yet, offline)."""
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "agent-deck"}
-    token = _token()
-    if token:
-        headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(
         "https://api.github.com/repos/{}/releases/latest".format(repo), headers=headers)
     try:

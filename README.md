@@ -63,8 +63,7 @@ uv tool install git+https://github.com/3sztof/agent-deck-pico#subdirectory=tray
 
 `agent-deck install` adds Agent Deck to your apps (Spotlight, or the app launcher on Linux),
 starts it at login and starts it now. If your shell can't find `agent-deck` later, run
-`uv tool update-shell` and open a new terminal. While the repository is private, the first
-command needs your GitHub login for git (for example `gh auth setup-git`).
+`uv tool update-shell` and open a new terminal.
 
 On Linux, also give yourself the serial port once, then log out and back in:
 `sudo usermod -aG uucp $USER` (Arch; Debian and Ubuntu use the `dialout` group).

@@ -101,8 +101,8 @@ first time a minute after start; **Settings > Check for updates** asks right awa
 GitHub API is contacted, and nothing installs until you choose **Update Agent Deck to
 x.y.z**: that opens Terminal, runs `uv tool install --force` for that release tag and
 restarts the app. Your settings, the Claude hook and the OpenCode plugin stay; the app
-refreshes the installed hook and plugin to the new version when it starts. While the repo is private the check uses your `gh` login; without one it
-finds nothing.
+refreshes the installed hook and plugin to the new version when it starts. The check needs no
+GitHub login.
 
 Releases come from the release workflow (`.github/workflows/release.yml`): a tag
 `v<version>` that matches the app's version publishes a GitHub release with the wheel, the
