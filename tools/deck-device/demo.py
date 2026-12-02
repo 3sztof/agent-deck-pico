@@ -4,7 +4,9 @@ docs/demo/*.png and docs/demo/agent-deck.gif, drawing the board, its buttons and
 
 Each scene prints "SCENE <name> <button or -> <r> <g> <b> <hold ms>" before its SHOT block:
 the button pressed to get there, the LED colour main.led_update() commanded, and how long
-the GIF shows it. Nothing here is real agent data: see SAMPLE in app.py and STORY below.
+the GIF shows it. A scene can be followed by "ANIM <ms>" frames: the same screen after
+the theme's background steps and the pet moves on, as on the board (animate()). Nothing here
+is real agent data: see SAMPLE in app.py and STORY below.
 """
 
 import sys
@@ -28,6 +30,10 @@ class LedProbe:
 
 m.led = LedProbe(m.led)
 m.ANIMATE = False
+# A frame takes ~2.7 s to send (two checked dumps), so the deck's 15 s host timeout would
+# show "host lost" halfway through: the bridge counts as connected for the whole recording.
+m.host_ok = lambda: True
+STEPS = 6  # background steps between two GIF frames (at FPS 60: 100 ms of motion)
 m.DONE_BREATHE_MS = 0  # frames show the steady peak; the GIF animates the breathing itself
 
 
@@ -63,7 +69,30 @@ NOTES = tab("C", "notes-sync", "idle", "pi", mo="auto", age="2h ago",
               "other as a revision, so nothing is lost.")
 
 
-def show(name, button, hold, snapshot=None, setup=None):
+def dump():
+    """Each frame twice, with a CRC per row: the host keeps the good copy of every row (a long
+    recording over USB loses bytes now and then)."""
+    shot.dump_checked(m.display)
+    shot.dump_checked(m.display)
+
+
+def animate(n, ms=110, pet_every=2):
+    """n more frames of the screen on display, moving as on the board: the theme's background
+    steps (only where the UI isn't) and the pet steps at about PET_FPS."""
+    kind = m.screen_kind()
+    for i in range(n):
+        for _ in range(STEPS):
+            m.tick += 1
+            if m.T.step(kind, m.tick) == 2:  # a glitch tear: heal it, as the loop does
+                m.render()
+        if i % pet_every == 0:
+            m.frame += 1
+            m.T.redraw_pet(m.frame)
+        sys.stdout.write("ANIM {}\n".format(ms))
+        dump()
+
+
+def show(name, button, hold, snapshot=None, setup=None, moving=0):
     if snapshot is not None:
         m.apply(snapshot)
         for d in m.decisions.values():
@@ -74,7 +103,9 @@ def show(name, button, hold, snapshot=None, setup=None):
     m.led_update(force=True)
     sys.stdout.write("SCENE {} {} {} {} {} {}\n".format(name, button, led_rgb[0], led_rgb[1],
                                                        led_rgb[2], hold))
-    shot.dump(m.display)
+    dump()
+    if moving:
+        animate(moving)
 
 
 def goto(tid):
@@ -90,14 +121,14 @@ def hold_bar(frac):
     return f
 
 
-app.page("Agents", snap(GARDEN, RECIPES, NOTES))
+app.page("Agents", snap(GARDEN, RECIPES, NOTES), theme_name="synthwave_daemon")
 m.popup = None
 m.cur = 0
-show("overview", "-", 2200)
+show("overview", "-", 400, moving=10)
 m.cur = 1
-show("working", "B", 2000)
+show("working", "B", 400, moving=8)
 m.cur = 3
-show("idle-reply", "B", 2200)
+show("idle-reply", "B", 1600, moving=4)
 
 garden_ask = dict(GARDEN, s="ask", d=[ASK])
 m.cur = 0
@@ -107,7 +138,7 @@ for i, frac in enumerate((0.33, 0.66, 1.0)):
     m.draw_hold(frac)
     m.led_update(force=True)
     sys.stdout.write("SCENE hold{} Y {} {} {} 260\n".format(i, *led_rgb))
-    shot.dump(m.display)
+    dump()
 m.show_popup("ALLOWED", m.T.ok, "Bash", 1500)
 show("allowed", "Y", 1600)
 m.popup = None
@@ -130,5 +161,21 @@ m.popup = None
 show("done", "-", 2400)
 m.cur = 0
 show("overview-done", "A", 2600)
+
+# the pet's screen (after the last tab): X feeds it
+m.pet.treats, m.pet.food, m.pet.fun = 12, 55, 70
+m.cur = len(m.screens) - 1
+show("pet", "B", 500, moving=6)
+m.pet_press(False)
+show("pet-fed", "X", 400, moving=6)
+m.pet.react = None
+
+# a tour of the themes: the overview with the pet below the rows, moving
+TOUR = ("matrix_hacker", "deep_ocean", "pocket_mono", "paper_desk", "amber_terminal",
+        "glitch_ghost")
+for name in TOUR:
+    app.page("Agents", app.FEW, theme_name=name)
+    m.pick_id = None
+    show("theme-" + name, "-", 300, moving=7)
 time.sleep_ms(10)
 print("DEMO END")

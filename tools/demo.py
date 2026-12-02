@@ -4,10 +4,11 @@
     make demo-themes     # README theme gallery: docs/demo/themes/<theme>-{overview,request}.png
 
 Runs tools/deck-device/demo.py on the board (a scripted story: overview, a working tab, an
-idle reply, a request allowed with a held Y, a question, a finished agent), decodes each
-framebuffer, and draws it inside a picture of the device: the four buttons (the pressed one
-lit, with its label) and the RGB LED in the colour main.led_update() commanded. Finishes
-breathe in the GIF as they do on the board (DONE_BREATHE_MS).
+idle reply, a request allowed with a held Y, a question, a finished agent, the pet's screen,
+then a tour of the themes), decodes each framebuffer, and draws it inside a picture of the
+device: the four buttons (the pressed one lit, with its label) and the RGB LED in the colour
+main.led_update() commanded. Finishes breathe in the GIF as they do on the board
+(DONE_BREATHE_MS); the background and the pet move where the board recorded them moving.
 
 Writes docs/demo/<scene>.png (2x) and docs/demo/agent-deck.gif; keeps the board's raw output
 in build/demo-frames.txt, so `uv run python tools/demo.py --offline` re-renders without it.
@@ -33,16 +34,33 @@ BREATHE_MS, BREATHE_FRAMES = 3000, 10
 
 
 def scenes(text):
-    """[(name, button, (r, g, b), hold_ms, Image)] from the device output."""
+    """[(name, button, (r, g, b), hold_ms, Image, [(ms, Image)])] from the device output: each
+    scene with the moving frames ("ANIM <ms>") that follow it."""
     out, lines = [], text.splitlines()
     for i, line in enumerate(lines):
-        if line.startswith("SCENE "):
-            _, name, button, r, g, b, hold = line.split()
-            block = "\n".join(lines[i + 1:])
-            img = dev.decode_shot(block, OUT / ".frame.png")
-            out.append((name, button, (int(r), int(g), int(b)), int(hold), img))
+        if line.startswith(("SCENE ", "ANIM ")):
+            img = dev.decode_shot("\n".join(lines[i + 1:]), OUT / ".frame.png")
+            if line.startswith("SCENE "):
+                _, name, button, r, g, b, hold = line.split()
+                out.append((name, button, (int(r), int(g), int(b)), int(hold), img, []))
+            elif out:
+                out[-1][5].append((int(line.split()[1]), img))
     (OUT / ".frame.png").unlink(missing_ok=True)
     return out
+
+
+THEME_NAMES = {"matrix_hacker": "Matrix Hacker", "amber_terminal": "Amber Terminal",
+               "synthwave_daemon": "Synthwave Daemon", "glitch_ghost": "Glitch Ghost",
+               "pocket_mono": "Pocket Mono", "deep_ocean": "Deep Ocean",
+               "paper_desk": "Paper Desk"}
+
+
+def caption(img, text):
+    """The theme's name on the device body, under the screen (theme tour)."""
+    d = ImageDraw.Draw(img)
+    d.text((img.width // 2, img.height - PAD - 52), text, font=font(24), anchor="mm",
+           fill=(200, 204, 216))
+    return img
 
 
 def font(size):
@@ -112,7 +130,7 @@ def themes():
     if "DEMO END" not in text:
         sys.exit("theme demo did not finish:\n" + text[-1500:])
     n = 0
-    for name, _, rgb, _, screen in scenes(text):
+    for name, _, rgb, _, screen, _ in scenes(text):
         img = device(screen, "-", rgb)
         img = img.resize((img.width // 2, img.height // 2), Image.LANCZOS)
         img.save(out / "{}.png".format(name[len("theme-"):]), optimize=True)
@@ -137,7 +155,13 @@ def main():
     if "DEMO END" not in text:
         sys.exit("demo did not finish:\n" + text[-1500:])
     frames, durations = [], []
-    for name, button, rgb, hold, screen in scenes(text):
+    for name, button, rgb, hold, screen, moving in scenes(text):
+        label = THEME_NAMES.get(name[len("theme-"):]) if name.startswith("theme-") else None
+
+        def frame(img, b="-", c=rgb, label=label):
+            f = device(img, b, c)
+            return caption(f, label) if label else f
+
         if name in STILLS:
             device(screen, "-", rgb).save(OUT / "{}.png".format(name))
         if name in ("done", "overview-done"):  # breathing green, as on the board
@@ -152,11 +176,14 @@ def main():
             durations.append(hold)
             continue
         if button != "-":  # the press itself: lit button on the previous screen... then result
-            frames.append(device(screen, button, rgb))
+            frames.append(frame(screen, button))
             durations.append(min(400, hold))
             hold -= min(400, hold)
-        frames.append(device(screen, "-", rgb))
+        frames.append(frame(screen))
         durations.append(max(60, hold))
+        for ms, img in moving:  # the background and the pet, as the board drew them
+            frames.append(frame(img))
+            durations.append(ms)
     small = [f.resize((f.width // 2, f.height // 2), Image.LANCZOS) for f in frames]
     small[0].save(OUT / "agent-deck.gif", save_all=True, append_images=small[1:],
                   duration=durations, loop=0, optimize=True)

@@ -1016,7 +1016,7 @@ def handle(msg):
         dirty = True
 
 
-def service(msg="mpremote attached"):
+def service(msg="updating the deck"):
     """Themed service-mode screen, for host tools: mpremote exec "import main; main.service()"
     (main.py doesn't start its loop on import)."""
     gfx.clear_mask()

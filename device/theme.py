@@ -36,7 +36,7 @@ AGENTS = {
 
 class Theme:
     name = "base"
-    title = "AGENT-DECK"
+    title = "Agent Deck"
     prompt = ">"
     boot_lines = ()
     rows: tuple = ()
@@ -176,20 +176,21 @@ class Theme:
         gfx.mark(False)
         self.post("full")
 
-    def service(self, frame=0, msg="mpremote attached"):
+    def service(self, frame=0, msg="updating the deck"):
+        """The computer drives the board (a deploy, a test): the theme's look, its pet at
+        work, and a plain message."""
         self.backdrop("full")
         gfx.mark(True)
-        gfx.rect(0, 18, W, 30, self.warn)
-        gfx.centre("SERVICE MODE", 25, self.bg, 2)
-        self.pet("work", W // 2, 118, 5, frame, "full", 50, 180)
-        self.panel(8, 184, W - 16, 74)
-        lines = ((self.prompt + " " + msg, self.fg), ("host owns the usb port", self.dim),
-                 ("main.py parked for tests", self.dim), ("DO NOT UNPLUG", self.err))
-        y = 190
-        for s, pen in lines:
-            gfx.text(s, 14, y, pen)
-            y += 14
-        self.cursor(lines[-1][0], 14, y - 14)
+        self.heading(self.title, 22, 3)
+        gfx.rect(0, 58, W, 22, self.warn)
+        gfx.centre("SERVICE MODE", 61, self.bg, 2)
+        self.pet("work", W // 2, 140, 5, frame, "full", 86, 196)
+        self.panel(8, 206, W - 16, 64)
+        gfx.text(self.prompt + " " + gfx.fit(msg, W - 40 - gfx.width(self.prompt)), 14, 212,
+                 self.fg)
+        gfx.text("Agent Deck on your computer", 14, 228, self.dim)
+        gfx.text("is using the board.", 14, 242, self.dim)
+        gfx.text("Don't unplug it.", 14, 256, self.warn)
         gfx.mark(False)
         self.post("full")
 
@@ -200,9 +201,9 @@ class Theme:
         self.heading(self.title, 176, 3)
         self.panel(8, 210, W - 16, 62)
         gfx.text(self.prompt + (" host lost" if seen else " waiting for host"), 14, 216, self.fg)
-        gfx.text("on the Mac, in this repo:", 14, 232, self.dim)
-        gfx.text("  make deck", 14, 246, self.text)
-        self.cursor("  make deck", 14, 246)
+        gfx.text("start Agent Deck", 14, 232, self.dim)
+        gfx.text("on your computer", 14, 246, self.text)
+        self.cursor("on your computer", 14, 246)
         gfx.mark(False)
         self.post("full")
 
@@ -211,7 +212,7 @@ class Hoodie(Theme):
     """Faceless hacker in a hood behind a sticker-covered laptop; Matrix rain with colour."""
 
     name = "matrix_hacker"
-    title = "AGENT-DECK"
+    title = "Agent Deck"
     prompt = "root@deck:~#"
     boot_lines = (("root@deck:~# ./agent-deck", "fg"), ("[ ok ] usb cdc link", "dim"),
                   ("[ ok ] fb 240x320 rgb565", "dim"), ("[ .. ] handshake cmux", "info"))
@@ -297,7 +298,7 @@ class CRT(Theme):
     """Amber phosphor terminal robot with an antenna; C64-style boot."""
 
     name = "amber_terminal"
-    title = "AGENT DECK"
+    title = "Agent Deck"
     prompt = ">"
     boot_lines = (("READY.", "fg"), ('LOAD "DECK",8,1', "fg"), ("SEARCHING FOR CMUX", "dim"),
                   ("LOADING", "fg"))
@@ -385,7 +386,7 @@ class Daemon(Theme):
     """Horned Unix daemon with a tail on a synthwave grid."""
 
     name = "synthwave_daemon"
-    title = "agent-deck"
+    title = "Agent Deck"
     prompt = "~$"
     boot_lines = (("~$ summon agent-deck", "fg"), ("binding /dev/cu.usbmodem", "dim"),
                   ("waking daemons...", "dim"), ("~$ cmux --listen", "info"))
@@ -497,7 +498,7 @@ class Glitch(Theme):
     """Space-invader ghost with an RGB split; static and torn scanlines."""
 
     name = "glitch_ghost"
-    title = "AGENT_DECK"
+    title = "Agent Deck"
     prompt = "[sys]"
     boot_lines = (("[sys] boot sequence", "fg"), ("[sys] cdc link: up", "dim"),
                   ("[!!] host: not found", "err"), ("[sys] retrying...", "info"))
@@ -588,7 +589,7 @@ class PocketMono(Theme):
     """Handheld-console look: four shades of green, a pixel cat, clouds drifting by."""
 
     name = "pocket_mono"
-    title = "AGENT DECK"
+    title = "Agent Deck"
     prompt = "P1>"
     boot_lines = (("PRESS START", "fg"), ("LINK CABLE: OK", "dim"), ("SAVE FILE 1", "dim"),
                   ("FINDING CMUX", "info"))
@@ -683,7 +684,7 @@ class DeepOcean(Theme):
     """Calm deep water: navy and teal, a small octopus, bubbles rising past."""
 
     name = "deep_ocean"
-    title = "agent deck"
+    title = "Agent Deck"
     prompt = "~>"
     boot_lines = (("~> descending", "fg"), ("pressure: nominal", "dim"),
                   ("sonar: usb cdc", "dim"), ("~> pinging cmux", "info"))
@@ -751,8 +752,9 @@ class DeepOcean(Theme):
 
     def backdrop(self, kind):
         self._sea(0, 0, W, H)
-        for x in range(0, W, 40):  # sand ripples at the bottom
-            gfx.rect(x + 6, H - 4, 22, 1, self.line)
+        if kind == "full":  # sand ripples at the bottom (the deck's screens put hints there)
+            for x in range(0, W, 40):
+                gfx.rect(x + 6, H - 4, 22, 1, self.line)
         for b in self.bubbles:
             self._bubble(b, True)
 

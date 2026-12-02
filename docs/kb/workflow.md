@@ -154,3 +154,18 @@ When to use what:
   with a throwaway `AGENT_DECK_CONFIG_DIR`, `screencapture -R` on the window's root position.
 - Not yet seen: the GTK window on Linux, and Save and install / Save and restart through a
   running app (the `install_board` / `restart` requests are unit-tested only).
+
+## Long framebuffer recordings over USB lose bytes (2026-12-02)
+
+- `make demo` with moving frames (about 80 framebuffer dumps of 153.6 KB as hex, ~25 MB
+  through `mpremote run`) arrived with bytes missing from the middle of rows: 15 of 96 frames
+  on the first try, then 40 % of all rows once each row was written in pieces. Short shots
+  (`make shot`, one dump) never showed it.
+- `shot.dump_checked()` ends each row with its CRC32 (`binascii.crc32`, the same as
+  CPython's `zlib.crc32`; the board has no `zlib`), writes a row in one call from one
+  buffer, and sleeps 2 ms after each row. 30 dumps in a row then arrived with 0 bad rows of
+  9600 (1.37 s per dump). `tools/demo.py` sends every frame twice and `dev.decode_shot`
+  takes each row from the copy where its CRC matches (`tools/test_dev.py`).
+- A frame then takes ~2.7 s, so a recording runs past the deck's 15 s host timeout:
+  `tools/deck-device/demo.py` sets `host_ok` to always true, or every screen after the first
+  few turns into "host lost".

@@ -6,13 +6,15 @@ lights up when one needs you or has finished, and lets you allow, deny or answer
 request with its four buttons, without switching windows.
 
 <p align="center">
-  <img src="docs/demo/agent-deck.gif" width="286" alt="agent-deck: overview, a working tab, an
-  agent's reply, allowing a request by holding Y, a question, then a finished agent with the LED
-  breathing green">
+  <img src="docs/demo/agent-deck.gif" width="286" alt="Agent Deck: the overview with the
+  synthwave grid moving, a working tab, an agent's reply, allowing a request by holding Y, a
+  question, a finished agent with the LED breathing green, feeding the pet, then a tour of
+  six more themes">
 </p>
 
-<p align="center"><sub>Recorded from the board's framebuffer on made-up data (<code>make demo</code>);
-the buttons and the LED are drawn around it from what the deck pressed and commanded.</sub></p>
+<p align="center"><sub>Recorded from the board's framebuffer on made-up data (<code>make demo</code>),
+background and pet moving as on the board; the buttons and the LED are drawn around it from
+what the deck pressed and commanded.</sub></p>
 
 It shows an overview plus one screen per agent tab (status, which agent, your last prompt, the
 agent's last reply). A workspace with several agent tabs gets one screen per tab, headed by the

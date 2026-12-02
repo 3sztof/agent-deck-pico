@@ -17,6 +17,7 @@ its loop: app.main, app.page(name); the regression scripts).
 """
 
 import argparse
+import itertools
 import os
 import pathlib
 import subprocess
@@ -87,7 +88,28 @@ def run_device(script, timeout=240):
     return r.stdout + r.stderr
 
 
+def _checked_rows(lines, h):
+    """Rows of one dump_checked() block ("<hex> <crc32>"): the row, or None if it arrived
+    damaged. Stops at END or after h rows."""
+    import binascii
+
+    out = []
+    for line in lines:
+        if line.startswith("END") or len(out) == h:
+            break
+        hexrow, _, crc = line.partition(" ")
+        try:
+            row = bytes.fromhex(hexrow)
+            ok = crc and int(crc, 16) == binascii.crc32(row)
+        except ValueError:
+            ok = False
+        out.append(row if ok else None)
+    return out + [None] * (h - len(out))
+
+
 def decode_shot(text, out):
+    """The first SHOT block in text as an image. Blocks with a CRC per row (dump_checked)
+    can come twice in a row: every row is taken from the copy where it arrived intact."""
     from PIL import Image
 
     lines = iter(text.splitlines())
@@ -97,10 +119,25 @@ def decode_shot(text, out):
             break
     else:
         sys.exit("no SHOT header in device output:\n" + text[-2000:])
+    first = next(lines)
+    checked = " " in first
+    if checked:
+        rows = _checked_rows(itertools.chain([first], lines), h)
+        nxt = next(lines, "")
+        if nxt.startswith("SHOT ") and any(r is None for r in rows):
+            again = _checked_rows(lines, h)
+            rows = [a if a is not None else b for a, b in zip(rows, again, strict=True)]
+        missing = [y for y, r in enumerate(rows) if r is None]
+        if missing:
+            raise ValueError("{} rows damaged in both copies (first y={})".format(
+                len(missing), missing[0]))
+        rows = iter(rows)
+    else:
+        rows = (bytes.fromhex(x) for x in itertools.chain([first], lines))
     img = Image.new("RGB", (w, h))
     px = img.load()
     for y in range(h):
-        row = bytes.fromhex(next(lines))
+        row = next(rows)
         for x in range(w):
             if bpp == 2:  # RGB565, high byte first
                 v = (row[2 * x] << 8) | row[2 * x + 1]
