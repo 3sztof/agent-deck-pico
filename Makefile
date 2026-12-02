@@ -113,6 +113,7 @@ CASE_VIEWS := assembly:assembly:0,0,0,62,0,28,0 \
 	back:back:0,0,0,55,0,25,0 \
 	section:section:0,0,0,90,0,90,0 \
 	stand-under:stand_under:0,0,0,180,0,0,0 \
+	cable-in:cable_in:0,0,0,150,0,20,0 \
 	front:front_face:0,0,0,0,0,0,0
 
 case: ## Render the case parts to case/stl/ and the views to case/img/, then check the meshes

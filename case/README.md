@@ -73,8 +73,8 @@ back 21 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 % infill).
   out, fill them with a paint pen or acrylic paint and wipe the face while wet.
 - **Stand: desk face down.** It's a wedge: everything above the base slopes inward, so it
   needs no supports. The cable channel under the base is a 1.8 mm-high slot the slicer
-  bridges over about 5.5 mm; that's an easy bridge. The plug pocket and the bend slot are open
-  to the front, so they print as walls, not ceilings.
+  bridges over about 8 mm; that's an easy bridge. The plug pocket, the plug's opening and the
+  bend slot are open to the front or the desk, so they print as walls, not ceilings.
 - **Cable bar: wide face down.** It's a flat dovetail strip, 1.8 mm thick. If it slides in
   too loosely, a drop of glue holds it; if it's too tight, sand its sides or set
   `bar_fit = 0.2` in the SCAD file and re-render.
@@ -103,11 +103,23 @@ back 21 g, bar 2 g, stand about 78 g (a 184 cm³ solid at 18 % infill).
    Pressing a letter bends the tongue about 0.4 mm until the switch clicks; it springs back by
    itself.
 4. **Close.** Put the back on and screw in the 4 M3 x 16 screws from behind.
-5. **Stand.** Plug the micro-USB cable into the deck. Lay the cable into the stand's bend
-   slot and channel from below, slide the cable bar into its dovetail from the back, then set
-   the deck into the cradle (the plug goes into its pocket) and lock it with the two short M3
-   screws through the cheeks. With the snap-lock version, push the deck in until both tabs
-   click; to lift it out, pull it straight up out of the cradle.
+5. **Stand.** Neither plug has to fit through a cable-sized hole: the cable goes in from
+   below, and the micro-USB plug through an opening of its own.
+   1. Turn the stand over and slide the cable bar out to the back.
+   2. Push the micro-USB plug up through the plug's opening (16 x 12 mm, in front of the
+      channel) into the pocket under the cradle, and pull it out above. The opening has
+      2 mm of room round a 12 x 8 mm plug body, flat plugs included.
+   3. Lay the cable into the channel: it's 8 mm wide and open to the desk, so the cable
+      drops in round the bend and runs out of the back.
+   4. Slide the cable bar back in from the back until it stops. It runs under the whole
+      channel and under the plug's opening, so the cable can't drop out; the opening's
+      sides stay a little open, which doesn't matter.
+   5. Plug the cable into the deck, set the deck into the cradle (the plug goes into its
+      pocket) and lock it with the two short M3 screws through the cheeks. With the
+      snap-lock version, push the deck in until both tabs click; to lift it out, pull it
+      straight up out of the cradle.
+
+   <p align="center"><img src="img/cable-in.png" width="420" alt="The stand from below with the cable bar half slid out: the plug's opening at the front, the cable in its 8 mm channel"></p>
 
    The screw lock is the safer first build: it holds the same on any printer. The snap tab
    bends about 1 % (fine for PLA), but its grip depends on your printer's accuracy, so the

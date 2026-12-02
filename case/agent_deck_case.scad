@@ -144,6 +144,13 @@ plug_len = 24;             // [ASSUMED] plug body + strain relief past the deck'
 plug_w = 12;               // [ASSUMED] widest plug body
 plug_t = 8;                // [ASSUMED] plug body thickness
 cable_d = 4.5;             // [ASSUMED] the cable's diameter (most micro-USB cables: 3-4.5)
+// Room to get the cable in without cutting a plug off (2026-12-02: a 5.5 mm channel only
+// just took the cable, so the plug couldn't pass). Generous, so other people's plugs fit too.
+cable_gap = 8.0;           // the channel under the stand, wide and high: the cable drops in
+                           // (cables up to ~6 mm)
+plug_pass = [plug_w + 4, plug_t + 4];   // an opening from the plug's pocket straight down
+                           // through the base: push the micro-USB plug through it, 2 mm of
+                           // room each side of a 12 x 8 mm plug body
 cable_bend_r = 8;          // the cable's bend radius in the stand (about 2 x cable_d)
 cable_hold = "bar";        // "bar" | "none": the bar closes the cable's channel from below
                            // along its whole length (bend included), so it can't drop out
@@ -389,7 +396,7 @@ plug_low = w(plug_c)[2] - (plug_t / 2 + 1) / cos(a);       // its lowest point (
 // fits above the groove.
 // the cable's centre in the groove: it lies on the cable bar (bar_h up), not on the desk
 floor_v = cable_hold == "bar" ? 1.8 : 0;          // = bar_h (defined with the bar below)
-groove_v = floor_v + (cable_d + 1) / 2;
+groove_v = floor_v + cable_gap / 2;
 need_v = groove_v + cable_bend_r * (1 + cos(a));  // the plug tip's height that makes it fit
 lift = max(base_t - w([0, y0, zp])[2], 1.5 - plug_low,
            usb_at_top ? -1e9 : need_v - w(plug_c)[2]);
@@ -399,13 +406,19 @@ c_v = tip[2] - cable_bend_r * cos(a);
 function bend_pt(t) = let(f = -a - t) [0, -(c_u + cable_bend_r * cos(f + 90)), c_v + cable_bend_r * sin(f + 90)];
 bend = [for (t = [0:10:180 - a]) bend_pt(t), bend_pt(180 - a)];
 bend_end = bend_pt(180 - a);                      // where the cable is level, heading back
-front_cable = -(c_u + cable_bend_r) - cable_d;    // the bend's frontmost point, world Y
+front_cable = -(c_u + cable_bend_r) - cable_gap / 2 - 1;   // in front of the bend, world Y
 front_y = min(w([0, y0, face_z])[1], usb_at_top ? 0 : front_cable) - 3;
 // The cable bar runs from the back edge forward under the whole channel, past the bend's
 // front, and stops at a blind end: lay the cable in from below, then slide the bar in.
 bar_front = front_cable - 0.5;
 bar_len = front_y + stand_d - bar_front;
 assert(bar_front - front_y >= 1.5, "the cable bar's dovetail breaks through the stand's front");
+// The plug's opening: a shaft from the desk up into the plug pocket's lowest corner (by the
+// plug's tip), as wide as plug_pass. The bar closes it from below once the cable is in.
+pass_corner = w([0, plug_c[1] - 1, plug_c[2] - plug_t / 2 - 1]) + [0, 0, lift];
+pass_y0 = pass_corner[1] - plug_pass[1] / 2;
+pass_top = pass_corner[2] + plug_pass[1];
+assert(pass_y0 - bar_front >= 3, "the plug's opening leaves the cable bar's front end no dovetail");
 module to_world() { translate([0, 0, lift]) rotate([a, 0, 0]) children(); }
 module deck_envelope() { translate([0, 0, floor_z - 0.3]) rbox(out_w + 0.6, out_h + 0.6, back_depth + face_z + 20, r_out); }
 
@@ -494,12 +507,14 @@ module stand(holes = desk_holes, lock = stand_lock) {
                 cube([plug_w + 2, plug_len + 2 + lip_t, face_z + 30 - (plug_c[2] - plug_t / 2 - 1)]);
             // the bend, as a slot open to the desk: lay the cable in from below
             for (k = [0:len(bend) - 2]) hull() for (q = [bend[k], bend[k + 1]]) {
-                translate(q) sphere(d = cable_d + 1, $fn = 24);
-                translate([0, q[1], -1]) cylinder(d = cable_d + 1, h = 0.01, $fn = 24);
+                translate(q) sphere(d = cable_gap, $fn = 24);
+                translate([0, q[1], -1]) cylinder(d = cable_gap, h = 0.01, $fn = 24);
             }
+            // the plug's opening, from the desk up into the pocket
+            translate([-plug_pass[0] / 2, pass_y0, -1]) cube([plug_pass[0], plug_pass[1], pass_top + 1]);
             // ... and the groove under the base, out of the back
-            translate([-(cable_d + 1) / 2, bend_end[1] - 1, -0.01])
-                cube([cable_d + 1, back_y - bend_end[1] + 2, floor_v + cable_d + 1]);
+            translate([-cable_gap / 2, bend_end[1] - 1, -0.01])
+                cube([cable_gap, back_y - bend_end[1] + 2, floor_v + cable_gap]);
             if (cable_hold == "bar") bar_slot();   // dovetail for the bar, blind at the front
         }
         // desk screws in the flanges, countersunk
@@ -522,7 +537,7 @@ module stand(holes = desk_holes, lock = stand_lock) {
 // bar_h deep, bar_bottom wide at the desk and bar_top (wider) inside: the bar can't fall out
 // downward, only slide out to the back. The bar's top surface is the channel's new floor.
 bar_h = floor_v;           // the bar's thickness: the channel's floor sits this high
-bar_bottom = cable_d + 1 + 4.0;   // its width at the desk
+bar_bottom = cable_gap + 4.0;   // its width at the desk
 bar_top = bar_bottom + 2.0;       // its width at the top: 1 mm undercut each side
 bar_fit = 0.15;            // per side: snug, slides with a firm push
 module bar_profile(grow = 0) {   // x across, y up from the desk (z = 0)
@@ -621,6 +636,14 @@ else if (part == "exploded") {
     translate([0, 0, -14]) color("#9aa4b0") back();
 }
 else if (part == "stand_under") { color("#596273") stand(); color("orange") cable_bar_placed(); }
+else if (part == "cable_in") {   // from below, bar half out: the plug's opening and the channel
+    color("#596273") stand();
+    color("orange") translate([0, bar_len * 0.55, 0]) cable_bar_placed();
+    color("#222") {
+        for (k = [0:len(bend) - 2]) hull() for (q = [bend[k], bend[k + 1]]) translate(q) sphere(d = cable_d, $fn = 16);
+        hull() for (q = [bend_end, [0, front_y + stand_d + 25, bend_end[2]]]) translate(q) sphere(d = cable_d, $fn = 16);
+    }
+}
 else if (part == "assembly_cut") difference() {   // cut down the middle: the cable's path
     union() { color("#596273") stand(); to_world() deck(); usb_cable_preview(); }
     translate([0, -200, -100]) cube(400);
