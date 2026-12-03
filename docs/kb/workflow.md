@@ -169,3 +169,21 @@ When to use what:
 - A frame then takes ~2.7 s, so a recording runs past the deck's 15 s host timeout:
   `tools/deck-device/demo.py` sets `host_ok` to always true, or every screen after the first
   few turns into "host lost".
+
+## The app's windows in the Dock (macOS 26.7, 2026-12-03)
+
+- The setup guide and the settings windows showed as **"python"** in the Dock and the app
+  switcher (`lsappinfo info -only name <pid>`). Setting `CFBundleName` in
+  `NSBundle.mainBundle().infoDictionary()` before or after `tk.Tk()`, and
+  `NSProcessInfo.setProcessName_`, made no difference.
+- macOS names a process after the bundle its executable sits in. `Agent Deck.app/Contents/
+  MacOS/python` is a symlink to the app's interpreter (written by `write_app`, refreshed at
+  every tray start by `autostart.link_python`); windows start from it with the app's
+  `sys.path` in `PYTHONPATH` (the link loses the venv's `pyvenv.cfg`). Result: "Agent Deck",
+  bundle id `io.github.3sztof.agent-deck`, the app's icon, type Foreground even with
+  `LSUIElement` set. A copied binary instead of a link aborted at start.
+- Menu bar, dark mode: the template shape is tinted like the system icons next to it; the
+  blue "working" dot keeps its colour (screenshot, Retina and an external 1x display).
+- Finder's icon cache: rewriting the bundle with a different `AgentDeck.icns`, `touch` and
+  `lsregister -f` still returned the old icon from `NSWorkspace.iconForFile_` 3 s later.
+  Not fixed yet (improve-icon-ux 1.3).

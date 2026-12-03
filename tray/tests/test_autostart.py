@@ -1,4 +1,6 @@
+import os
 import plistlib
+import sys
 
 from agent_deck_tray import autostart
 
@@ -19,6 +21,34 @@ def test_app_bundle_is_a_menu_bar_app_that_starts_the_tray(tmp_path, monkeypatch
     assert info["LSUIElement"] and info["CFBundleShortVersionString"] == "0.1.0"
     launcher = (app / "Contents" / "MacOS" / "agent-deck").read_text()
     assert launcher.endswith("exec '/x/agent deck' start\n")
+
+
+def test_windows_start_from_the_bundles_python_on_macos(tmp_path, monkeypatch):
+    # A plain Python shows as "python" in the Dock however it renames itself; one started
+    # from inside the .app is named after the bundle (checked 2026-12-03).
+    monkeypatch.setattr(autostart, "MAC", True)
+    app = autostart.write_app("0.1.0", tmp_path / "Agent Deck.app", ["/x/a", "start"],
+                              register=False)
+    monkeypatch.setattr(autostart, "app_path", lambda: app)
+    py = app / "Contents" / "MacOS" / "python"
+    assert os.path.realpath(py) == os.path.realpath(sys.executable)
+    cmd, env = autostart.window_command("guide")
+    assert cmd == [str(py), "-m", "agent_deck_tray", "guide"]
+    assert set(sys.path) - {""} <= set(env["PYTHONPATH"].split(os.pathsep))
+    py.unlink()
+    py.symlink_to("/old/python3.13")  # an update moved to another Python: don't use it
+    assert autostart.window_command("guide") == (
+        [sys.executable, "-m", "agent_deck_tray", "guide"], None)
+    assert autostart.link_python() and autostart.bundle_python() == py, "relinked at start"
+
+
+def test_windows_without_a_bundle_use_this_python(tmp_path, monkeypatch):
+    monkeypatch.setattr(autostart, "MAC", False)
+    assert autostart.window_command("settings", "board") == (
+        [sys.executable, "-m", "agent_deck_tray", "settings", "board"], None)
+    monkeypatch.setattr(autostart, "MAC", True)
+    monkeypatch.setattr(autostart, "app_path", lambda: tmp_path / "missing.app")
+    assert not autostart.link_python() and autostart.bundle_python() is None
 
 
 def test_linux_autostart_and_launcher_entries(tmp_path, monkeypatch):

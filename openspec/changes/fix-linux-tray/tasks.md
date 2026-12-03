@@ -24,3 +24,7 @@
 
 - [x] 4.1 Docs in `tray/README.md`: under the Shibumi bar the icon is in the "Tray Apps" drawer, and Shibumi keeps its own pinned list (pin it there). Findings in `docs/kb/tray-linux.md`
 - [ ] 4.2 With the Shibumi bar active: the item shows once, left click opens the menu from the bar and from the drawer, and a pin survives an app restart. Screenshot and dated result in `docs/kb/tray-linux.md`; if something differs from the design's `[INFERENCE]`, fix it or record it
+
+## Status (triage 2026-12-03)
+
+Code done (menu key, own StatusNotifierItem, dbusmenu, fallback). Open: 2.4, 3.3 and 4.2 need an Omarchy/Shibumi desktop, 2.5 a manual click check on macOS. All are checks with screenshots, no planned code. Needs a Linux machine.

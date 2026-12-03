@@ -24,3 +24,7 @@
 
 - [ ] 4.1 On this Mac with the board: a working thread, a question answered from the deck, an approval shown as needs you; `make shot` of each screen; record in docs/kb/t3code.md with the date
 - [ ] 4.2 docs/setup.md feature matrix: T3 Code column from measured behaviour, "(planned)" removed; README multiplexer table gets a T3 Code row
+
+## Status (triage 2026-12-03)
+
+Not started, blocked on 1.1-1.3: a running T3 Code server to measure its MCP API and record fixtures. No code exists (`host/t3code.py` absent). Lowest priority of the open changes unless someone asks for T3 Code.

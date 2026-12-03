@@ -27,6 +27,48 @@ def _sibling(name):
     return shutil.which(name)
 
 
+def bundle_python(app=None):
+    """macOS: the Python inside Agent Deck.app (a link written by write_app), or None. A
+    window started from it shows in the Dock as "Agent Deck": macOS names a process after
+    the bundle its executable is in, and renaming a plain Python at runtime doesn't hold
+    (docs/kb/workflow.md, 2026-12-03)."""
+    p = (app or app_path()) / "Contents" / "MacOS" / "python"
+    # Only the same interpreter this app runs on: after an update to another Python the
+    # link points at the old one, whose compiled modules wouldn't match (`agent-deck install`
+    # rewrites it).
+    if not MAC or not p.exists() or os.path.realpath(p) != os.path.realpath(sys.executable):
+        return None
+    return p
+
+
+def link_python(app=None):
+    """Point the bundle's python link at this interpreter, when the bundle exists (the
+    tray calls this at start, so updates and older installs get it without a reinstall)."""
+    contents = (app or app_path()) / "Contents" / "MacOS"
+    if not MAC or not contents.is_dir():
+        return False
+    py, real = contents / "python", os.path.realpath(sys.executable)
+    if py.is_symlink() and os.readlink(py) == real:
+        return True
+    try:
+        py.unlink(missing_ok=True)
+        py.symlink_to(real)
+    except OSError:
+        return False
+    return True
+
+
+def window_command(*args):
+    """argv and env for a window process (the setup guide, the settings windows)."""
+    py = bundle_python()
+    if py is None:
+        return [sys.executable, "-m", "agent_deck_tray", *args], None
+    # The link loses the venv (pyvenv.cfg sits next to the real executable), so pass the
+    # app's packages explicitly.
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    return [str(py), "-m", "agent_deck_tray", *args], env
+
+
 def tray_command():
     exe = _sibling("agent-deck-tray")
     return [exe] if exe else [sys.executable, "-m", "agent_deck_tray", "tray"]
@@ -159,6 +201,7 @@ def write_app(version, path=None, cmd=None, register=True):
     launcher.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(a) for a in
                                                      (cmd or start_command())) + "\n")
     launcher.chmod(0o755)
+    link_python(path)  # windows start from here: bundle_python()
     try:
         from agent_deck_tray.icons import write_icns
 

@@ -148,6 +148,7 @@ class TrayApp:
                                      fetch=lambda repo: None)  # cached answer, no request
         self.stop = threading.Event()
         self._refresh_lock = threading.Lock()
+        autostart.link_python()  # the guide and settings show as "Agent Deck" in the Dock
         self.icon = make_icon("Agent Deck", self._image)
         self.icon.set_menu(self._items())
 
@@ -345,8 +346,8 @@ class TrayApp:
         from agent_deck_tray import guide
 
         if guide.available():
-            subprocess.Popen([sys.executable, "-m", "agent_deck_tray", "settings", which],
-                             start_new_session=True)
+            cmd, env = autostart.window_command("settings", which)
+            subprocess.Popen(cmd, env=env, start_new_session=True)
             return
         from agent_deck_tray import settings_edit
 
@@ -436,8 +437,8 @@ class TrayApp:
         if not guide.available():
             self.notify(guide.MISSING + " In a terminal: agent-deck doctor")
             return
-        subprocess.Popen([sys.executable, "-m", "agent_deck_tray", "guide"],
-                         start_new_session=True)
+        cmd, env = autostart.window_command("guide")
+        subprocess.Popen(cmd, env=env, start_new_session=True)
 
     # -- firmware --
     def flash_firmware(self, *_):

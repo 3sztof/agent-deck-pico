@@ -16,3 +16,7 @@
 ## 3. Docs
 
 - [x] 3.1 README, tray/README.md, docs/configuration.md point to the windows first; docs/kb entry for what was checked
+
+## Status (triage 2026-12-03)
+
+Implemented and in use on macOS (Tk window, `agent-deck settings`, restart). Only 2.2 is open: open the GTK window once on a Linux desktop. Archive after that check; nothing blocks it in code. Its tray-app delta overlaps fix-linux-tray's (both touch the menu): archive this one first.
