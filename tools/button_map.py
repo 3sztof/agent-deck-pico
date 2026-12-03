@@ -17,8 +17,8 @@ import demo  # noqa: E402
 LABELS = {  # button: lines under its title
     "X": ["deny / next option", "or: open the tab in cmux"],
     "Y": ["hold: allow / approve plan", "tap: pick an answer", "or: scroll the reply"],
-    "A": ["home (the overview)", "on the overview: jump to", "the tab that needs you most"],
-    "B": ["next screen", "hold: back"],
+    "A": ["previous screen", "hold: the overview"],
+    "B": ["next screen", "hold: keep going"],
 }
 INK, MUTED, ACCENT = (30, 32, 40), (110, 114, 128), (52, 140, 230)
 SIDE, TOP, BOTTOM, GAP = 400, 24, 110, 18

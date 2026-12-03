@@ -49,6 +49,12 @@ SHOW_MODEL = True
 # Workspaces to leave off the deck: exact titles or substrings (case-insensitive).
 HIDE_WORKSPACES = []
 
+# While the computer's screen is locked, send the deck only counts (requests waiting,
+# working, finished, failed): no names, prompts or replies. The deck shows a lock screen and
+# ignores its buttons, and the bridge refuses answers. macOS, and Linux desktops that report
+# their lock to logind (GNOME, KDE). False = the deck keeps showing everything.
+LOCK_SYNC = True
+
 # ---- limits -------------------------------------------------------------------------------
 # At most this many screens: one per agent tab, plus workspaces without one (the deck has a
 # ~6 KB line buffer; context is trimmed and excess decisions stay in cmux).

@@ -100,6 +100,22 @@ def test_tap_fires_on_release_hold_repeats():
     assert h.update(False, 1900) is None  # a release after a hold is not also a tap
 
 
+def test_hold_without_repeat_fires_once():
+    h = state.Hold(500, 0)  # A: hold goes to the overview once, however long it's held
+    assert h.update(True, 0) is None
+    assert h.update(True, 500) == "hold"
+    assert [h.update(True, t) for t in (800, 2000, 9000)] == [None, None, None]
+    assert h.update(False, 9100) is None
+    assert h.update(True, 10000) is None
+    assert h.update(False, 10100) == "tap"
+    h.update(True, 11000)
+    h.reset()
+    assert h.update(True, 12000) is None, "a reset press held on does nothing"
+    assert h.update(False, 12100) is None, "a reset press is no tap"
+    assert h.update(True, 13000) is None
+    assert h.update(False, 13100) == "tap", "the next press works"
+
+
 def tab(tid, s, d=()):
     return {"id": tid, "s": s, "d": list(d)}
 

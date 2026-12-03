@@ -5,8 +5,8 @@ workspaces, agent status and pending Feed decisions over USB serial (link.py). T
 shows an overview plus one screen per agent tab. Default portrait buttons (NAV_BUTTONS =
 "bottom"; the roles follow the pairs, so "top" swaps them):
 
-    A       tab screen: home (overview). Overview: jump to the tab that needs you most
-    B       next screen; hold to go back (repeats)
+    A       previous screen (wraps); hold: the overview
+    B       next screen (wraps); hold: keep going
     with a request on screen:
       Y     HOLD to allow once / approve plan (HOLD_MS, a bar fills); tap to pick an answer
       X     deny / deny plan / move to the next answer
@@ -16,8 +16,9 @@ shows an overview plus one screen per agent tab. Default portrait buttons (NAV_B
       Y     scroll the agent's last reply, back to the top after the end
 
 The deck can only answer request ids the host listed; the host only forwards safe modes
-(once, deny, plan with manual edits, listed answers). Every option is in config.py and
-documented in docs/configuration.md.
+(once, deny, plan with manual edits, listed answers). While the computer is locked the host
+sends only counts ("lk": 1, "n"): the deck shows a lock screen and ignores every button.
+Every option is in config.py and documented in docs/configuration.md.
 
 Frames: a full render (backdrop, screen, chrome) happens only when something changed; in
 between the theme animates the background in cells the UI doesn't cover (gfx.mask) at FPS,
@@ -101,7 +102,7 @@ LED_WORKING = opt("LED_WORKING", True)
 LED_HOST_LOST = opt("LED_HOST_LOST", True)
 DONE_BREATHE_MS = opt("DONE_BREATHE_MS", 3000)  # an unseen finish breathes; 0 = steady
 JUMP_IDLE_MS = opt("DONE_JUMP_IDLE_S", 30) * 1000
-BACK_HOLD_MS = 500  # hold the next button this long to go back instead
+NAV_HOLD_MS = 500  # hold A this long for the overview, B to keep stepping
 DIM_LEVEL = opt("DIM_LEVEL", 0.25)
 
 T = themes.load(opt("THEME", "matrix_hacker"), FPS)
@@ -156,11 +157,13 @@ replies = Replies()
 completion = Completion()
 # The drawing layer only reads these; Completion owns their mutations.
 done_new = completion.new
-nav_hold = Hold(BACK_HOLD_MS, 300)
-# Home / jump and deny / open fire once per press: a held A would flip between the overview
-# and the jump target, a held X would send repeated opens. Scroll (Y) keeps auto-repeat.
-nav_prev.repeat_time = 0
+next_hold = Hold(NAV_HOLD_MS, 300)  # B: tap next, hold repeats
+prev_hold = Hold(NAV_HOLD_MS, 0)  # A: tap previous, hold the overview (once per press)
+# Deny / open fire once per press: a held X would send repeated opens. Scroll (Y) keeps
+# auto-repeat.
 act_left.repeat_time = 0
+locked = False  # the computer's screen is locked (snapshot "lk"): lock screen, no buttons
+lock_n = (0, 0, 0, 0)  # while locked: requests, working, unseen finishes, unseen failures
 led_rgb = None  # last colour commanded, so the loop only writes changes
 hold_t0 = None  # ticks_ms when B went down on a holdable decision
 hold_d = None  # the decision that hold is for (a jump to a new one cancels it)
@@ -181,6 +184,8 @@ def apply(snap):
     global workspaces, screens, cur, dirty, ever_host, overflow_note, asking, can_open
     now = time.ticks_ms()
     ever_host = True
+    if lock(snap):
+        return
     can_open = snap.get("go", 1) != 0
     omitted = sum(w.get("om", 0) for w in snap.get("w", ()))
     overflow_note = "more in cmux" if snap.get("more") else (
@@ -246,6 +251,29 @@ def apply(snap):
     gc.collect()
 
 
+def lock(snap):
+    """Follow the computer's screen lock. A locked snapshot has no tabs: keep the last
+    unlocked state (never drawn while locked) so unlocking returns to the same screen.
+    Returns True while locked."""
+    global locked, lock_n, dirty, dimmed, hold_t0, popup
+    if snap.get("lk"):
+        n = snap.get("n") or ()
+        lock_n = tuple(int(n[i]) if i < len(n) else 0 for i in range(4))
+        if not locked:
+            locked, dimmed, hold_t0, popup = True, True, None, None
+            prev_hold.reset()
+            next_hold.reset()
+            display.set_backlight(DIM_LEVEL)
+        led_update()
+        dirty = True
+        return True
+    if locked:
+        locked = False
+        wake()
+        dirty = True
+    return False
+
+
 def on_finished(tids):
     """An agent finished its turn: card + optional jump, unless a decision is on screen."""
     global cur
@@ -287,7 +315,12 @@ def led_update(force=False):
     global led_rgb
     now = time.ticks_ms()
     rgb = (0, 0, 0)
-    if LED_ON:
+    if LED_ON and locked:  # only the counts are current; the tabs are from before the lock
+        asks, run, done, err = lock_n
+        rgb = led_colour(now, LED_LEVEL, host_ok(), None, asks > 0, err > 0,
+                         done > 0 and DONE_LED, run > 0, LED_WORKING, LED_HOST_LOST and ever_host,
+                         DONE_BREATHE_MS)
+    elif LED_ON:
         left = [d.left_s(now) for d in decisions.values() if not d.sent]
         unseen = [w for w in workspaces if w["id"] in done_new] if DONE_LED else []
         rgb = led_colour(now, LED_LEVEL, host_ok() or boot_until is not None,
@@ -325,7 +358,7 @@ def arm():
 def wake():
     global last_wake, dimmed
     last_wake = time.ticks_ms()
-    if dimmed:
+    if dimmed and not locked:
         dimmed = False
         display.set_backlight(BACKLIGHT)
 
@@ -455,17 +488,9 @@ def move_pick():
 
 
 def home():
-    """Tab screen: back to the overview. Overview: the tab that needs you most."""
-    global cur, dirty
-    global pick_id
-    if screens[cur] is None:
-        w = picked()
-        if w is None:
-            return
-        cur = workspaces.index(w) + 1
-    else:
-        cur = 0
-    pick_id = None  # the highlight starts on what needs you most again
+    """Back to the overview, its highlight on what needs you most again."""
+    global cur, dirty, pick_id
+    cur, pick_id = 0, None
     arm()
     dirty = True
 
@@ -522,10 +547,7 @@ def chrome(labels):
             p = T.dim
         s = 4 if i == cur else 2
         gfx.rect(x0 + xs[i] - s // 2, NAV_Y + 8 - s // 2, s + 1, s + 1, p)
-    if screens[cur] is not None:
-        gfx.text(NAV_LABELS[0] + " home", 4, NAV_Y + 2, T.dim, bg=T.bg)
-    elif most_urgent(workspaces, done_new) is not None:
-        gfx.text(NAV_LABELS[0] + " jump", 4, NAV_Y + 2, T.dim, bg=T.bg)
+    gfx.text(NAV_LABELS[0] + " prev", 4, NAV_Y + 2, T.dim, bg=T.bg)
     gfx.right("next " + NAV_LABELS[1], NAV_Y + 2, T.dim, 1, 4, bg=T.bg)
     al, ar = labels
     if al:
@@ -969,6 +991,8 @@ def render():
         T.boot(frac, frame, "handshake ok" if host_ok() else None)
     elif not host_ok():
         T.nohost(frame, ever_host)
+    elif locked:
+        T.lock(frame, lock_n)
     else:
         T.backdrop("ui")
         gfx.mark(True)
@@ -1026,7 +1050,7 @@ def service(msg="updating the deck"):
 
 
 def screen_kind():
-    if boot_until is not None or not host_ok():
+    if boot_until is not None or not host_ok() or locked:
         return "full"
     return "ui"
 
@@ -1077,7 +1101,14 @@ def run():
             # or the host dropped it): the hold was for something else. Start over.
             hold_t0 = None
             dirty = True
-        if holdable(d) and not d.sent and not replies.pending and ok and not popup:
+        if locked:
+            # Computer locked: every button is inert. Read them so their edge state stays
+            # current and a press held across the unlock doesn't fire afterwards.
+            for btn in (act_left, act_right, nav_prev, nav_next):
+                btn.read()
+            prev_hold.reset()
+            next_hold.reset()
+        elif holdable(d) and not d.sent and not replies.pending and ok and not popup:
             # Allow needs B held HOLD_MS from a fresh press after the decision armed.
             if b_down and not b_was and armed(d):
                 hold_t0, hold_d = now, d
@@ -1101,22 +1132,25 @@ def run():
             press(True)
             pressed = True
         b_was = b_down
-        step = nav_hold.update(nav_next.is_pressed, now)
-        if nav_next.is_pressed:
-            pressed = True
-        if step:
-            go(1 if step == "tap" else -1)
-        if nav_prev.read():
-            home()
-            pressed = True
-        elif act_left.read():
-            press(False)
-            pressed = True
+        if not locked:
+            step = next_hold.update(nav_next.is_pressed, now)
+            if step:
+                go(1)
+            back = prev_hold.update(nav_prev.is_pressed, now)
+            if back == "tap":
+                go(-1)
+            elif back == "hold":
+                home()
+            if nav_next.is_pressed or nav_prev.is_pressed:
+                pressed = True
+            if act_left.read():
+                press(False)
+                pressed = True
         if pressed:
             last_input = now
             wake()
             seen_done()
-        elif DIM_AFTER_MS and not dimmed and not decisions and not asking and \
+        elif DIM_AFTER_MS and not locked and not dimmed and not decisions and not asking and \
                 time.ticks_diff(now, last_wake) > DIM_AFTER_MS:
             dimmed = True
             display.set_backlight(DIM_LEVEL)

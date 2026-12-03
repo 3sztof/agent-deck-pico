@@ -54,7 +54,7 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 | `DONE_BREATHE_MS` | `3000` | An unseen finish breathes (dims to ~12 % and back) with this period. `0` = steady green |
 | `LED_BRIGHTNESS` | `40` | 0 - 255 |
 | `MOUNT` | `"portrait"` | Physical orientation (`lib/hardware.py` ORIENTATIONS); moves the screen and the button roles together |
-| `NAV_BUTTONS` | `"bottom"` | Which button pair navigates (left: home / jump, right: next, hold for back; the screen dots row sits next to it); the other pair answers, opens the tab in cmux and scrolls |
+| `NAV_BUTTONS` | `"bottom"` | Which button pair navigates (left: previous screen, hold for the overview; right: next, hold to keep going; the screen dots row sits next to it); the other pair answers, opens the tab in cmux and scrolls |
 | `COLOR_DEPTH` | `16` | 16 = RGB565, 8 = RGB332 (half the RAM, colour banding) |
 | `FAST_SPI` | `True` | Display link at 75 MHz (19.5 ms per frame) instead of 24 MHz |
 | `PET_SKIN` | `"robot"` | Pet on the shared boot splash shown before the deck starts |
@@ -73,6 +73,7 @@ The backend and session in the menu (**Mode**, **Mode > Session**, `agent-deck m
 | `CONTEXT` | `True` | Send prompts, replies and the current tool to the deck. `False` = titles, status and decisions only (`--no-context`) |
 | `SHOW_MODEL` | `True` | Show the model (`opus-5.5`, `auto`) next to the agent. cmux doesn't report it, so the bridge reads it from the agent's own session log (omp, pi, Claude Code; `host/models.py`). If an agent changes its log format, the model just isn't shown |
 | `HIDE_WORKSPACES` | `[]` | Workspace titles (or substrings, case-insensitive) to leave off the deck |
+| `LOCK_SYNC` | `True` | While your computer's screen is locked, send the deck only counts (no names or text); the deck shows a lock screen and ignores its buttons, and the bridge refuses answers. macOS, and Linux desktops that report their lock to logind. [Using the deck](using.md#when-you-lock-your-computer) |
 | `STALE_WORKING_S` | `20` | A tab whose agent keeps re-sending "working" (omp) and then goes quiet this long counts as done. Agents that report once per turn (OpenCode) aren't affected |
 | `MAX_SCREENS` | `8` | At most this many screens: one per agent tab |
 | `MAX_DECISIONS` | `3` | Decisions shown per tab; the deck answers the first unanswered one |

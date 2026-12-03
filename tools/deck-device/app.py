@@ -7,6 +7,7 @@ screen, for `make shot PAGE=...`:
     Agents (overview)  Ask (permission)  Question  Multi (2 questions, multi-select)
     Plan  Busy (working, with context)  Done (finished: your turn)  Failed  Idle  Boot  NoHost
     Service  Pet (the pet's screen)  Few (overview with two tabs: room for the pet)
+    Locked (the computer is locked: counts only)
 
 Theme override for one shot: --setup "app.page('Agents', theme_name='deep_ocean')".
 """
@@ -111,6 +112,9 @@ def page(name, snap=None, theme_name=None, frame=0):
     main.apply(json.loads(json.dumps(snap or SAMPLE)))  # apply() edits the snapshot in place
     for d in main.decisions.values():
         d.armed_at -= 10000
+    if name == "Locked":
+        main.apply({"t": "s", "lk": 1, "n": [2, 1, 1, 0], "w": []})
+        return main.screens[main.cur]
     if name in ("Boot", "NoHost", "Service"):
         if name == "NoHost":
             main.last_host = None

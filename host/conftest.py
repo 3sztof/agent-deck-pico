@@ -1,5 +1,5 @@
-"""Tests never read the developer's real cmux socket password (Keychain, environment) or
-their own settings (~/.config/agent-deck)."""
+"""Tests never read the developer's real cmux socket password (Keychain, environment),
+their own settings (~/.config/agent-deck) or their screen lock."""
 
 import os
 import tempfile
@@ -23,3 +23,5 @@ def no_real_password(monkeypatch):
     for name in MULTIPLEXER_VARS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(bridge, "keychain_password", lambda: "")
+    # A developer who locks the screen mid-run must not change what the bridge tests send.
+    monkeypatch.setattr(bridge.screenlock, "locked", lambda: False)

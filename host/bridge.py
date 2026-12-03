@@ -37,6 +37,7 @@ import time
 import unicodedata
 
 import models  # model names from the agents' own session logs (settings.SHOW_MODEL)
+import screenlock  # is the computer locked (settings.LOCK_SYNC)
 import settings  # host/settings.py: every setting, documented there
 import snapshots  # byte-budgeted USB frames
 import tabs  # per-tab agent state (status pills, program status, hook sessions)
@@ -116,6 +117,8 @@ CMUX_BUNDLE = "com.cmuxterm.app"
 RESEND_S = settings.RESEND_S
 HEY_S = 5  # ask a silent deck who it is this often until it answers
 DEBOUNCE_S = 0.15
+LOCK_SYNC = getattr(settings, "LOCK_SYNC", True)
+LOCKED_WHY = "computer locked"
 FEED_TIMEOUT_S = 120  # cmux Feed gives up on a decision after this (docs/feed.md)
 MAX_WS = settings.MAX_SCREENS
 MAX_DEC = settings.MAX_DECISIONS
@@ -658,6 +661,18 @@ def serial_reader(ser, inbox, stop):
             buf = b""
 
 
+def locked_snapshot(snap):
+    """What the deck gets while the computer is locked: the lock flag and counts, nothing
+    that names or quotes a session. n = [requests waiting, working, unseen finishes, unseen
+    failures]; an agent waiting in its terminal counts as a request."""
+    ws = snap.get("w", ())
+    asks = sum(len(w.get("d") or ()) or (w.get("s") == "ask") for w in ws)
+    asks += sum(w.get("om", 0) for w in ws)
+    n = [asks, sum(w.get("s") == "run" for w in ws)]
+    n += [sum(w.get("s") == s and not w.get("sn") for w in ws) for s in ("done", "err")]
+    return {"t": "s", "lk": 1, "n": n, "w": []}
+
+
 def snapshot_or_none(bridge, state):
     """bridge.snapshot(), or None while cmux is unreachable or refuses us. Logs each new
     problem once (state: dict with the last message), so the bridge keeps running and
@@ -695,6 +710,7 @@ class Service:
         self.idle = threading.Event()  # set while no serial port is open (safe to deploy)
         self.idle.set()
         self.health = {}
+        self._lock_unknown_logged = False
         self._state = {"board": "waiting", "port": None, "cmux": "ok", "snapshot": None,
                        "hello": None}
         if hasattr(bridge, "attach"):  # cmux-tui: hooks ask the deck only while it's there
@@ -773,6 +789,7 @@ class Service:
         raises OSError when the board goes away."""
         bridge = self.bridge
         last_sent, last_t, need = None, 0.0, True
+        was_locked = False
         last_hey = 0.0  # ask at once (run() also asks on connect; a booting deck can miss it)
         while not (self.stop.is_set() or self.paused.is_set()):
             if self._state.get("hello") is None and time.time() - last_hey >= HEY_S:
@@ -786,20 +803,28 @@ class Service:
                 raise OSError(val)
             if kind == "log" and self.verbose:
                 log("deck:", val[:200])
+            locked = self.locked()
+            if locked != was_locked:
+                log("screen locked: deck shows counts only" if locked else "screen unlocked")
+                was_locked, need = locked, True
             if kind == "msg":
                 if val.get("t") == "hi":
                     need = True
                     self._publish(hello=val)
                 elif val.get("t") == "go":
-                    ok, why = bridge.focus(val)
+                    ok, why = (False, LOCKED_WHY) if locked else bridge.focus(val)
                     ser.write((json.dumps({"t": "gone", "id": val.get("id"), "ok": ok,
                                            "m": why}) + "\n").encode())
                     need = True
                 elif val.get("t") == "r":
-                    try:
-                        ok, why = bridge.reply(val)
-                    except Exception as e:
-                        ok, why = None, str(e)[:60]
+                    if locked:  # a press that raced the lock: never answer for you
+                        log("refused an answer from the deck: the computer is locked")
+                        ok, why = False, LOCKED_WHY
+                    else:
+                        try:
+                            ok, why = bridge.reply(val)
+                        except Exception as e:
+                            ok, why = None, str(e)[:60]
                     ser.write((json.dumps({"t": "ack", "rid": val.get("rid"), "ok": ok,
                                            "m": why}) + "\n").encode())
                     need = True
@@ -809,21 +834,32 @@ class Service:
                 need = True
             if need or time.time() - last_t > RESEND_S:
                 snap = snapshot_or_none(bridge, self.health)
+                sent = locked_snapshot(snap) if locked and snap is not None else snap
                 if snap is None:  # cmux down / refused: the deck shows "host lost"
                     need, last_t = False, time.time()
                     self._publish(cmux=self.health.get("err") or "unreachable")
-                elif snap != last_sent or time.time() - last_t > RESEND_S:
-                    data = snapshots.encode(snap)
+                elif sent != last_sent or time.time() - last_t > RESEND_S:
+                    data = snapshots.encode(sent)
                     ser.write(data)
-                    if snap != last_sent:
+                    if sent != last_sent:
                         if self.verbose:
                             log("snapshot", len(data), "B,",
-                                sum(len(w["d"]) for w in snap["w"]), "decisions")
+                                sum(len(w["d"]) for w in sent["w"]), "decisions")
                         self._publish(cmux="ok", snapshot=snap)
                     elif self._state["cmux"] != "ok":
                         self._publish(cmux="ok")
-                    last_sent, last_t = snap, time.time()
+                    last_sent, last_t = sent, time.time()
                 need = False
+
+    def locked(self):
+        """The computer's screen is locked (settings.LOCK_SYNC; unknown counts as unlocked)."""
+        if not LOCK_SYNC:
+            return False
+        v = screenlock.locked()
+        if v is None and not self._lock_unknown_logged:
+            self._lock_unknown_logged = True
+            log("screen lock state unknown here: the deck keeps showing content")
+        return bool(v)
 
 
 BACKENDS = ("herdr-app", "herdr", "cmux-app", "cmux-tui")

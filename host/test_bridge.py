@@ -295,6 +295,86 @@ def test_service_asks_a_silent_deck_who_it_is(monkeypatch):
     assert ser.written.count(b'{"t":"hey"}\n') == n, "no more asking once it said hi"
 
 
+LOCK_SNAP = {"t": "s", "w": [
+    {"id": "A", "n": "secret-task", "wn": "acme-api", "s": "run", "u": "fix the login",
+     "d": [{"r": "R1", "k": "p", "h": "rm -rf build", "x": "rm -rf build"}]},
+    {"id": "B", "n": "notes", "s": "run", "m": "all done", "d": []},
+    {"id": "C", "n": "docs", "s": "done", "d": []},
+    {"id": "E", "n": "seen", "s": "done", "sn": 1, "d": []},
+    {"id": "D", "n": "ci", "s": "ask", "d": []}]}
+
+
+def test_locked_snapshot_has_counts_and_no_content():
+    out = bridge.locked_snapshot(LOCK_SNAP)
+    assert out == {"t": "s", "lk": 1, "n": [2, 2, 1, 0], "w": []}
+    text = json.dumps(out)
+    for leak in ("secret", "acme", "login", "rm -rf", "notes", "R1"):
+        assert leak not in text
+
+
+def _locked_service(monkeypatch, states):
+    """A Service over a fake bridge whose lock state follows `states` per loop pass."""
+    b = bridge.Bridge(None)
+    monkeypatch.setattr(b, "snapshot", lambda: LOCK_SNAP)
+    calls = []
+    monkeypatch.setattr(b, "reply", lambda v: calls.append(("r", v)) or (True, ""))
+    monkeypatch.setattr(b, "focus", lambda v: calls.append(("go", v)) or (True, ""))
+    it = iter(states)
+    last = [states[-1]]
+
+    def locked():
+        last[0] = next(it, last[0])
+        return last[0]
+
+    monkeypatch.setattr(bridge.screenlock, "locked", locked)
+    monkeypatch.setattr(bridge, "HEY_S", 3600)
+    return bridge.Service(b), calls
+
+
+def frames(ser):
+    return [json.loads(w) for w in ser.written if w.startswith(b'{"t":"s"')]
+
+
+def test_service_sends_counts_only_and_refuses_answers_while_locked(monkeypatch):
+    svc, calls = _locked_service(monkeypatch, [True])
+    ser, inbox = FakeSerial(), bridge.queue.Queue()
+    inbox.put(("msg", {"t": "r", "rid": "R1", "k": "p", "a": "once"}))
+    inbox.put(("msg", {"t": "go", "id": "A"}))
+    inbox.put(("err", "unplugged"))
+    with pytest.raises(OSError):
+        svc.serve(ser, inbox)
+    assert calls == [], "nothing reaches the agent while locked"
+    sent = [json.loads(w) for w in ser.written]
+    assert {"t": "ack", "rid": "R1", "ok": False, "m": "computer locked"} in sent
+    assert any(m.get("t") == "gone" and m["ok"] is False for m in sent)
+    assert frames(ser) and all(f.get("lk") == 1 and f["w"] == [] for f in frames(ser))
+    assert svc.state()["snapshot"] == LOCK_SNAP, "the app's menu still sees the real state"
+
+
+def test_service_unlock_sends_a_normal_snapshot_at_once(monkeypatch):
+    svc, calls = _locked_service(monkeypatch, [True, True, False])
+    ser, inbox = FakeSerial(), bridge.queue.Queue()
+    for _ in range(3):
+        inbox.put(("log", "tick"))
+    inbox.put(("msg", {"t": "r", "rid": "R1", "k": "p", "a": "once"}))
+    inbox.put(("err", "unplugged"))
+    with pytest.raises(OSError):
+        svc.serve(ser, inbox)
+    fs = frames(ser)
+    assert fs[0].get("lk") == 1 and "lk" not in fs[-1] and fs[-1]["w"]
+    assert calls == [("r", {"t": "r", "rid": "R1", "k": "p", "a": "once"})]
+
+
+def test_service_lock_sync_off_ignores_the_lock(monkeypatch):
+    svc, calls = _locked_service(monkeypatch, [True])
+    monkeypatch.setattr(bridge, "LOCK_SYNC", False)
+    ser, inbox = FakeSerial(), bridge.queue.Queue()
+    inbox.put(("err", "unplugged"))
+    with pytest.raises(OSError):
+        svc.serve(ser, inbox)
+    assert all("lk" not in f for f in frames(ser))
+
+
 def test_service_pause_closes_the_port_and_resume_reopens(monkeypatch):
     b = bridge.Bridge(None)
     svc = bridge.Service(b)

@@ -104,8 +104,9 @@ DONE_BREATHE_MS = 3000
 # Shared with lib/hardware.py:
 # Physical mounting; see hardware.ORIENTATIONS. "portrait" (verified): X/Y on top, A/B below.
 MOUNT = "portrait"
-# Which pair navigates: "top" (X/Y in portrait) or "bottom". Left = home / jump, right = next
-# (hold: back). The other pair answers requests, opens the tab in cmux and scrolls.
+# Which pair navigates: "top" (X/Y in portrait) or "bottom". Left = previous screen (hold:
+# the overview), right = next (hold: keep going). The other pair answers requests, opens the
+# tab in cmux and scrolls.
 NAV_BUTTONS = "bottom"
 # 16 = RGB565 (150 KB framebuffer; fine here: no Wi-Fi/TLS), 8 = RGB332 (75 KB, banding).
 COLOR_DEPTH = 16

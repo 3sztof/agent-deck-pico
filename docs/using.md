@@ -19,13 +19,13 @@ The deck has an **overview** and one **tab screen** per agent tab. The overview 
 
 <p align="center"><img src="demo/buttons.png" width="720" alt="The deck with
 callouts: X deny or next option, or open the tab in cmux; Y hold to allow or approve, tap to
-pick an answer, or scroll the reply; A home, or on the overview jump to the tab that needs you
-most; B next screen, hold for back"></p>
+pick an answer, or scroll the reply; A previous screen, hold for the overview; B next screen,
+hold to keep going"></p>
 
 | Button | Overview | Tab screen, nothing to answer | Tab screen with a request |
 |---|---|---|---|
-| **A** | jump to the highlighted session's screen | home (overview) | home (overview) |
-| **B** | next screen (hold: back, repeats) | next screen (hold: back) | next screen (hold: back) |
+| **A** | previous screen (wraps to the pet) | previous screen; **hold**: the overview | previous screen; **hold**: the overview |
+| **B** | next screen (hold: keep going) | next screen (wraps to the overview) | next screen |
 | **X** | open the highlighted session on your computer | open this tab on your computer | deny / deny plan / move to the next answer |
 | **Y** | highlight the next session (wraps) | scroll the agent's last reply (wraps to the top) | **hold** 0.6 s: allow once / approve plan; tap: pick or tick an answer |
 
@@ -35,7 +35,7 @@ that finishes is a treat (+10 food, +5 fun). A hungry pet waves its eyes amber a
 until fed; a bored one falls asleep. The pet lives in the board's RAM, so a restart starts a
 fresh one. On the overview it sits below the rows when there's room (`PET_ON_OVERVIEW`).
 
-"Needs you most" means, in order: a request or an agent waiting in its terminal, an unseen failure, an unseen finish, a failure, a working tab, a finish. The hints on screen follow the buttons: `A home` / `A jump` and `next B` by the bottom pair, the action chips by the top pair. `NAV_BUTTONS = "top"` swaps the pairs.
+"Needs you most" means, in order: a request or an agent waiting in its terminal, an unseen failure, an unseen finish, a failure, a working tab, a finish. The hints on screen follow the buttons: `A prev` and `next B` by the bottom pair, the action chips by the top pair. `NAV_BUTTONS = "top"` swaps the pairs.
 
 On the overview a highlight starts on the session that needs you most; Y moves it down the rows and X opens that session.
 
@@ -55,6 +55,20 @@ On the overview a highlight starts on the session that needs you most; Y moves i
 The LED shows the most urgent colour across all tabs. With the bridge gone (after it had connected once) it blinks red slowly. "Until you look" means any button press, or looking at the tab in cmux (reading or dismissing its notification, or being in the tab when it finishes).
 
 When an agent finishes, its tab shows YOUR TURN and a DONE card pops up (FAILED for a failed run). The deck jumps to that tab only if you're on the overview or haven't pressed a button for `DONE_JUMP_IDLE_S` (30 s), so it doesn't pull you off a screen you're reading. A request on screen is never covered by the card or the jump.
+
+## When you lock your computer
+
+While your computer's screen is locked the deck shows a lock screen: the pet asleep and only
+counts (requests waiting, your turn, failed, working). The bridge sends it no names, prompts,
+replies or commands. The screen dims, the LED keeps showing the most urgent state, and every
+button does nothing: unlock the computer to answer. The bridge also refuses an answer that
+reaches it after the lock. Requests keep waiting as usual and go back to the agent's terminal
+when it gives up on them. Unlocking brings the deck back to the screen it was on.
+
+This works on macOS and on Linux desktops that report their lock screen to logind (GNOME,
+KDE Plasma and most others; check with `loginctl show-session $XDG_SESSION_ID -p LockedHint`
+while locked). Elsewhere the deck keeps showing everything, as before. Turn it off with
+`LOCK_SYNC = False` in the bridge settings.
 
 The screen stays at full brightness. To dim it after a while without a press, set `DIM_AFTER_S` (for example `300`, 5 min) in your board settings ([Configuration](configuration.md)); it never dims while a request or a waiting agent is on the deck, and a new request, a finish or a new wait wakes it.
 

@@ -139,25 +139,36 @@ class Replies:
 
 class Hold:
     """One button with two meanings: a tap fires on release, a hold fires after hold_ms
-    and then every repeat_ms while still down. A release after a hold is not a tap."""
+    and then every repeat_ms while still down (repeat_ms 0: once per press). A release
+    after a hold is not a tap."""
 
     def __init__(self, hold_ms, repeat_ms):
         self.hold_ms, self.repeat_ms = hold_ms, repeat_ms
         self.t0 = self.next = None
+        self.held = self.skip = False
 
     def update(self, down, now):
+        if self.skip:  # after reset(): ignore the press in progress until it's released
+            self.skip = down
+            return None
         if down:
             if self.t0 is None:
-                self.t0, self.next = now, time.ticks_add(now, self.hold_ms)
-            elif time.ticks_diff(now, self.next) >= 0:
-                self.next = time.ticks_add(now, self.repeat_ms)
+                self.t0, self.next, self.held = now, time.ticks_add(now, self.hold_ms), False
+            elif self.next is not None and time.ticks_diff(now, self.next) >= 0:
+                self.held = True
+                self.next = time.ticks_add(now, self.repeat_ms) if self.repeat_ms else None
                 return "hold"
             return None
         if self.t0 is None:
             return None
-        tap = time.ticks_diff(self.next, time.ticks_add(self.t0, self.hold_ms)) == 0
+        tap = not self.held
         self.t0 = self.next = None
         return "tap" if tap else None
+
+    def reset(self):
+        """Forget a press in progress: it does nothing, even if still held later."""
+        self.t0 = self.next = None
+        self.skip = True
 
 
 def most_urgent(tabs, unseen):

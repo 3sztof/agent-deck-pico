@@ -50,3 +50,4 @@ usual. Details: `host/herdr_core.py`, `host/herdr.py`, `host/cmux_tui.py`,
 | Your prompt, the tool now, the reply | Feed history (Pi, Codex, Claude Code); the [OpenCode reporter](../opencode/README.md) for OpenCode |
 | Model names | the agents' own session logs (`host/models.py`) |
 | A quit agent disappears | the agent's process id and start time, checked with `ps` |
+| The lock screen | the computer's screen lock (`host/screenlock.py`): macOS's login session, logind's `LockedHint` on Linux. While locked the snapshot is only `{"lk": 1, "n": [requests, working, finished, failed]}` and the bridge refuses answers |

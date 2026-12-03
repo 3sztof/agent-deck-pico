@@ -46,8 +46,9 @@ the listed answers. It SHALL never send "always", "all tools" or a bypass mode.
 ### Requirement: Overview navigation
 
 On the overview, X SHALL open the highlighted session on the computer (as X opens a session
-on its own screen) and Y SHALL move the highlight through the session rows; A jumps to its
-screen on the deck.
+on its own screen) and Y SHALL move the highlight through the session rows. The navigation
+pair SHALL cycle through the screens (overview, sessions, pet): A to the previous, B to the
+next, both wrapping; holding A SHALL go to the overview and holding B SHALL repeat next.
 
 #### Scenario: Default highlight
 
@@ -66,6 +67,17 @@ screen on the deck.
 
 - **WHEN** the bridge reports a session opened
 - **THEN** the deck returns to the overview and the highlight resets
+
+#### Scenario: Cycling
+
+- **WHEN** you are on the overview with two sessions and the pet screen, and tap A
+- **THEN** the deck shows the pet screen (the last one); a tap of B from there shows the
+  overview again
+
+#### Scenario: Holding A
+
+- **WHEN** you are on any session screen and hold A for 500 ms
+- **THEN** the deck shows the overview, and keeping A down does nothing more
 
 ### Requirement: LED and brightness
 

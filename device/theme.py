@@ -194,6 +194,27 @@ class Theme:
         gfx.mark(False)
         self.post("full")
 
+    def lock(self, frame, n):
+        """The computer is locked: the pet asleep and only counts (the bridge sends no
+        names or text). n = [requests, working, finished, failed]."""
+        self.backdrop("full")
+        gfx.mark(True)
+        self.pet("sleep", W // 2, 96, 6, frame, "full", 0, 158)
+        self.heading("LOCKED", 162, 3)
+        rows = [(c, s, pen) for c, s, pen in (
+            (n[0], "waiting for you", self.warn), (n[3], "failed", self.err),
+            (n[2], "your turn", self.done), (n[1], "working", self.fg)) if c]
+        self.panel(8, 198, W - 16, 26 + 15 * max(1, len(rows)))
+        gfx.text(self.prompt + " screen locked", 14, 204, self.fg)
+        y = 220
+        for c, s, pen in rows:
+            gfx.text("{} {}".format(c, s), 14, y, pen)
+            y += 15
+        if not rows:
+            gfx.text("all quiet", 14, y, self.dim)
+        gfx.mark(False)
+        self.post("full")
+
     def nohost(self, frame=0, seen=False):
         self.backdrop("full")
         gfx.mark(True)
