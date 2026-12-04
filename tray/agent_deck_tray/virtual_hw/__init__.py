@@ -41,6 +41,13 @@ def install():
     pv.PicoVector = pv.Polygon = pv.Transform = _Anything
     for m in (machine, mp, pv):
         sys.modules.setdefault(m.__name__, m)
+    # viper's pointer types are MicroPython builtins; Python < 3.14 evaluates the annotations
+    # that use them (`fb: ptr16`) when the def runs, so they must exist here too.
+    import builtins
+
+    for name in ("ptr8", "ptr16", "ptr32"):
+        if not hasattr(builtins, name):
+            setattr(builtins, name, object)
     # MicroPython's time extras, wrapping like the board's (30-bit ticks)
     period = 1 << 30
     t0 = time.monotonic()
