@@ -661,6 +661,16 @@ def serial_reader(ser, inbox, stop):
             buf = b""
 
 
+def refused_agent(bridge, msg):
+    """Which agent refused the deck's answer (from the last snapshot), for the app's hint."""
+    rid = msg.get("rid")
+    for w in (getattr(bridge, "last_snapshot", None) or {}).get("w", ()):
+        for d in w.get("d", ()):
+            if d.get("r") == rid:
+                return d.get("a") or w.get("a") or ""
+    return ""
+
+
 def locked_snapshot(snap):
     """What the deck gets while the computer is locked: the lock flag and counts, nothing
     that names or quotes a session. n = [requests waiting, working, unseen finishes, unseen
@@ -679,6 +689,7 @@ def snapshot_or_none(bridge, state):
     recovers by itself when cmux comes back or the password is fixed."""
     try:
         snap = bridge.snapshot()
+        bridge.last_snapshot = snap
     except Exception as e:  # a malformed backend reply must not stop the bridge
         msg = str(e) or type(e).__name__
         if msg != state.get("err"):
@@ -752,7 +763,7 @@ class Service:
                 if self._state["board"] != "waiting":
                     log("no Pico on USB (VID 2e8a); waiting")
                 self._publish(board="waiting", port=None)
-                time.sleep(3)
+                self.watch(3)
                 continue
             try:
                 ser = serial.Serial(port, 115200, timeout=0.2, write_timeout=2)
@@ -783,6 +794,22 @@ class Service:
                 self.idle.set()
                 self._publish(board="waiting", port=None)
             time.sleep(1)
+
+    def watch(self, seconds):
+        """No board: keep the app's view of the agents current for `seconds` (a snapshot at
+        once, then on each change and every RESEND_S), sending nothing anywhere."""
+        end = time.time() + seconds
+        last = self._state.get("snapshot")
+        while not (self.stop.is_set() or self.paused.is_set()) and time.time() < end:
+            snap = snapshot_or_none(self.bridge, self.health)
+            if snap is None:
+                self._publish(cmux=self.health.get("err") or "unreachable")
+            elif snap != last or self._state["cmux"] != "ok":
+                last = snap
+                self._publish(cmux="ok", snapshot=snap)
+            if self.bridge.wake.wait(min(RESEND_S, max(0.05, end - time.time()))):
+                time.sleep(DEBOUNCE_S)
+                self.bridge.wake.clear()
 
     def serve(self, ser, inbox):
         """One board session: answer the deck, push snapshots. Returns when paused or stopped;
@@ -825,6 +852,10 @@ class Service:
                             ok, why = bridge.reply(val)
                         except Exception as e:
                             ok, why = None, str(e)[:60]
+                        if ok is False:  # the app tells you, with a fix when it knows one
+                            self._publish(refused={"rid": val.get("rid"), "why": why,
+                                                   "agent": refused_agent(bridge, val),
+                                                   "at": time.time()})
                     ser.write((json.dumps({"t": "ack", "rid": val.get("rid"), "ok": ok,
                                            "m": why}) + "\n").encode())
                     need = True

@@ -8,7 +8,8 @@ hook ask the bridge directly:
              "tool", "text", "questions", "timeout"}
     bridge -> {"t": "answer", "a": "once"|"deny"|"manual"} or {"t": "answer", "labels": [...]}
              or {"t": "pass"} (no deck: ask in the terminal)
-    hook -> {"t": "done", "ok": true|false}   after it handed the answer to its agent
+    hook -> {"t": "done", "ok": true|false, ["m": why]}   after it handed the answer to its
+            agent; m says why it couldn't (the agent's own error), for the log and the deck
 
     hook -> {"v": 1, "t": "activity", "agent", "terminal", "session", "prompt"|"tool"|"reply"}
 
@@ -104,6 +105,7 @@ class Pending:
         self.timeout = req["timeout"]
         self.lock = threading.Lock()
         self.answered = False
+        self.why = ""
         self.closed = threading.Event()
 
     def left(self, now=None):
@@ -130,6 +132,7 @@ class Pending:
             return None
         if msg.get("t") != "done":
             return None
+        self.why = _text(msg.get("m"), 120)  # why the hook couldn't apply it, if it says
         return msg.get("ok") is True
 
 

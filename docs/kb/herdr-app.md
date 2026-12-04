@@ -71,3 +71,24 @@ Measured on macOS, 2026-11-30, against the user's live core, read-only (`hello`,
   else the terminal title without OpenCode's `OC | ` prefix (`task_title`). The deck now shows
   the task as the overview row's name and a second header line, with the space after the
   chips. Checked with `make shot` on made-up data (`app.page('HerdrAgents', app.HERDR)`).
+
+## OpenCode questions from the deck (OpenCode 2.4.4, 2026-12-04)
+
+- A multiple-choice question answered on the deck failed with "reply failed: not delivered".
+  The plugin's error (now forwarded in the hook's `done` as `m`, logged by the bridge):
+  `undefined is not an object (evaluating 'ctx.session.form.reply')`.
+- OpenCode 2.4.4's plugin context has **no form API**. Measured with a one-off probe that
+  dumped the context's keys: `ctx.session` has hook, list, create, get, remove, switchAgent,
+  switchModel, prompt, generate, command, compact, synthetic, interrupt, update, move, wait,
+  context, instructions; `ctx.permission` has hook, list, get, reply, assert. The server has
+  `POST /api/session/:id/form/:formID/reply`, but plugins get no client for it and the HTTP
+  API needs auth.
+- So `deck.js` now skips forms when `ctx.session.form.reply` is missing: OpenCode questions
+  stay in OpenCode, permissions still work from the deck. The app shows a notification with
+  a fix when an agent refuses an answer (`status.refused_hint`).
+- OpenCode's `question` tool builds a form with keys `q0`, `q1`... , `options[].value` =
+  label, `custom: true` (a "Type your own answer" choice). The deck's answer shape
+  (`{"q0": "label", "q1": ["a", "b"]}`) is what its own validator accepts.
+- The deck re-armed a request (ARM_MS, 700 ms of ignored presses) on every snapshot, so a
+  press right after a resend did nothing: "next had to be pressed several times". Fixed: only
+  a different request re-arms.

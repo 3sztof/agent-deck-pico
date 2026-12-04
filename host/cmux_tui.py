@@ -515,7 +515,9 @@ class TuiBridge:
         if ok is None:
             return None, "delivery not confirmed"
         if not ok:
-            return False, "not delivered"
+            why = getattr(p, "why", "")
+            log("request {} not delivered: {}".format(rid, why or "the hook gave no reason"))
+            return False, snap_text(why, 60) if why else "not delivered"
         return True, ""
 
 

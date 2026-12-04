@@ -16,6 +16,12 @@ try:
     d = m.current()
     assert d is not None
 
+    # A snapshot repeating the same request must not restart its ARM_MS delay: presses on
+    # a question were ignored after every resend (2026-12-04).
+    d.armed_at = time.ticks_add(time.ticks_ms(), -5000)
+    m.apply(json.loads(json.dumps(app.SAMPLE)))
+    assert m.armed(m.current()), "the same request stays armed across snapshots"
+
     m.apply({"t": "s", "lk": 1, "n": [1, 2, 0, 0], "w": []})
     assert m.locked and m.lock_n == (1, 2, 0, 0)
     assert m.screens[m.cur]["id"] == tab, "a locked snapshot keeps the last screen"

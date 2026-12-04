@@ -101,7 +101,11 @@ export function ask(request, path = socketPath()) {
   });
   return {
     answer,
-    done(ok) { try { sock?.end(JSON.stringify({ t: "done", ok }) + "\n"); } catch {} },
+    done(ok, why) {
+      const msg = { t: "done", ok };
+      if (!ok && why) msg.m = String(why).slice(0, 120);
+      try { sock?.end(JSON.stringify(msg) + "\n"); } catch {}
+    },
     withdraw() { sock?.destroy(); },
   };
 }
@@ -130,6 +134,9 @@ export async function onDeckEvent(ctx, event, open, terminal, askFn = ask) {
       return true;
     };
   } else if (event.type === "form.created") {
+    // OpenCode 2.4.4 gives plugins no way to answer a form (no ctx.session.form; checked
+    // 2026-12-04, docs/kb/herdr-app.md): then the question stays in OpenCode.
+    if (typeof ctx.session?.form?.reply !== "function") return;
     const form = d.form;
     id = form?.id;
     request = form && formRequest(form, terminal);
@@ -147,9 +154,15 @@ export async function onDeckEvent(ctx, event, open, terminal, askFn = ask) {
   if (open.get(id) !== handle) return; // answered in OpenCode meanwhile
   open.delete(id);
   if (!a || a.t !== "answer") { handle.withdraw(); return; }
-  let ok = false;
-  try { ok = await reply(a); } catch (error) { console.error("agent-deck reply:", error); }
-  handle.done(ok);
+  let ok = false, why = "";
+  try {
+    ok = await reply(a);
+    if (!ok) why = "answer doesn't match the question";
+  } catch (error) {
+    console.error("agent-deck reply:", error);
+    why = error?.message || error?._tag || String(error); // e.g. OpenCode's "Invalid option for form field: q0"
+  }
+  handle.done(ok, why);
 }
 
 export async function startDeck(ctx) {

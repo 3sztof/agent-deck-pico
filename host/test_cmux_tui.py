@@ -189,6 +189,21 @@ def test_question_reply_sends_labels_by_index():
     assert sent == [{"labels": [["Same"]], "oi": [[1]]}]
 
 
+def test_a_refused_answer_carries_the_agents_reason():
+    # OpenCode rejected an answer from the deck; the deck said only "not delivered"
+    # (2026-12-04). The hook's reason now reaches the log and the deck.
+    srv, p = server_with({"kind": "x", "text": "1. rename"})
+    b = tui(session([agent(TERM_A, "blocked")]), srv)
+    b.snapshot()
+
+    def refuse(answer):
+        p.why = "Invalid option for form field: q0"
+        return False
+    p.deliver = refuse
+    assert b.reply({"rid": p.rid, "k": "x", "a": "manual"}) == (
+        False, "Invalid option for form field: q0")
+
+
 def test_unconfirmed_delivery_is_unknown():
     srv, p = server_with({"kind": "x", "text": "1. rename"})
     b = tui(session([agent(TERM_A, "blocked")]), srv)

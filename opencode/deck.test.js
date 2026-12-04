@@ -78,6 +78,33 @@ test("answered in OpenCode first: the deck's request is withdrawn", async () => 
   await waiting;
 });
 
+test("an OpenCode without a plugin form API keeps questions to itself", async () => {
+  // OpenCode 2.4.4: no ctx.session.form, so the deck must not offer an answer it can't send
+  // (it failed with "not delivered", 2026-12-04).
+  const form = { id: "frm_1", sessionID: "s", title: "Q", fields: [
+    { key: "q0", type: "string", options: [{ value: "A", label: "A" }], custom: true }] };
+  let asked = false;
+  const askFn = () => { asked = true; return { answer: Promise.resolve(null), done() {}, withdraw() {} }; };
+  await onDeckEvent({ session: {} }, { type: "form.created", data: { form } }, new Map(), "t", askFn);
+  assert.equal(asked, false);
+});
+
+test("a refused form reply tells the bridge why", async () => {
+  const form = { id: "frm_1", sessionID: "s", title: "Q", fields: [
+    { key: "q0", type: "string", options: [{ value: "A", label: "A" }], custom: true }] };
+  const ctx = { session: { form: { reply: async () => {
+    throw Object.assign(new Error("Invalid option for form field: q0"), { _tag: "FormInvalidAnswerError" });
+  } } } };
+  let done;
+  const askFn = () => ({ answer: Promise.resolve({ t: "answer", labels: [["A"]], oi: [[0]] }),
+    done: (ok, why) => { done = [ok, why]; }, withdraw() {} });
+  const orig = console.error;
+  console.error = () => {};
+  try { await onDeckEvent(ctx, { type: "form.created", data: { form } }, new Map(), "t", askFn); }
+  finally { console.error = orig; }
+  assert.deepEqual(done, [false, "Invalid option for form field: q0"]);
+});
+
 test("ask() round trip over a Unix socket", async () => {
   const dir = await mkdtemp(join(tmpdir(), "deck-sock-"));
   const path = join(dir, "deck.sock");

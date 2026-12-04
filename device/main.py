@@ -144,6 +144,8 @@ tick = 0  # background frame (FPS)
 last_host = None
 ever_host = False
 host_note = ""
+note_at = 0
+NOTE_MS = 60000  # a failed reply's note stays this long (or until a press)
 overflow_note = ""
 can_open = True  # the host can bring a tab to the front (snapshot "go", default yes)
 boot_until = None
@@ -349,10 +351,18 @@ def current():
     return None
 
 
+armed_rid = None  # the request the ARM_MS delay last started for
+
+
 def arm():
+    """A request just came on screen: ignore the action buttons for ARM_MS. Only when it is
+    a different request than before: a snapshot (every RESEND_S, more often while agents
+    work) re-armed the one on screen, and presses in that window were lost (2026-12-04)."""
+    global armed_rid
     d = current()
-    if d and not d.sent:
+    if d and not d.sent and d.rid != armed_rid:
         d.armed_at = time.ticks_ms()
+    armed_rid = d.rid if d else None
 
 
 def wake():
@@ -395,11 +405,20 @@ def submit(d, msg, verb, sub):
     show_popup("SENDING", T.info, sub, REPLY_TIMEOUT_MS)
 
 
+def note(text):
+    """A one-line problem under the screen (a failed reply); it clears after NOTE_MS or at
+    the next press."""
+    global host_note, note_at, dirty
+    host_note, note_at, dirty = text, time.ticks_ms(), True
+
+
 def check_reply_timeout(now):
-    global host_note
+    global host_note, dirty
     if replies.expire(now, decisions):
-        host_note = "reply unconfirmed: check cmux"
-        show_popup("UNKNOWN", T.warn, "check the agent in cmux")
+        note("reply unconfirmed: check the agent")
+        show_popup("UNKNOWN", T.warn, "check the agent in its terminal")
+    if host_note and time.ticks_diff(now, note_at) > NOTE_MS:
+        host_note, dirty = "", True
 
 
 def press(right):
@@ -1031,7 +1050,7 @@ def handle(msg):
         if result is None:
             return
         verb, sub = result
-        host_note = "" if msg.get("ok") else ("reply failed: " + str(msg.get("m", "")))
+        note("" if msg.get("ok") else ("reply failed: " + str(msg.get("m", ""))))
         if msg.get("ok") is True:
             show_popup(verb.upper(), T.err if verb == "denied" else T.ok, sub)
         elif msg.get("ok") is False:
@@ -1057,7 +1076,7 @@ def screen_kind():
 
 def run():
     global last_host, dirty, frame, tick, boot_until, dimmed, popup, hold_t0, hold_d, heal_at
-    global last_input, pet_redraw_at
+    global last_input, pet_redraw_at, host_note
     display.set_backlight(BACKLIGHT)
     led_update(force=True)
     start = time.ticks_ms()
@@ -1150,6 +1169,8 @@ def run():
             last_input = now
             wake()
             seen_done()
+            if host_note and time.ticks_diff(now, note_at) > 1500:  # read: clear it
+                host_note, dirty = "", True
         elif DIM_AFTER_MS and not locked and not dimmed and not decisions and not asking and \
                 time.ticks_diff(now, last_wake) > DIM_AFTER_MS:
             dimmed = True

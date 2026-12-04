@@ -85,3 +85,15 @@ def test_icons_differ_with_and_without_board():
     assert on.size == off.size == (44, 44)
     assert on.tobytes() != off.tobytes()
     assert icons.tray_icon("idle", board=False).getbbox() is not None
+
+
+def test_a_refused_answer_gets_a_notification_with_a_fix():
+    # OpenCode 2.4.4 has no form API for plugins: the deck said only "not delivered"
+    # (2026-12-04). The app now says what went wrong and what to do.
+    hint = status.refused_hint({"why": "undefined is not an object (evaluating "
+                                       "'ctx.session.form.reply')", "agent": "opencode"})
+    assert "opencode refused" in hint and "update Agent Deck" in hint
+    assert "answer it there" in status.refused_hint({"why": "Invalid option for form field: q0",
+                                                     "agent": "opencode"})
+    assert status.refused_hint({"why": "", "agent": ""}).endswith("Answer it in the agent.")
+    assert status.refused_hint(None) is None

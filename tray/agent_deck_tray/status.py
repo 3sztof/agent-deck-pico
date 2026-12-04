@@ -98,6 +98,26 @@ def icon_parts(state):
     return lv, state.get("board") in ("connected", "paused")
 
 
+def refused_hint(refused):
+    """A notification for an answer the agent refused (bridge state "refused"), with what to
+    do about it when the reason is one we know. None when there is nothing to say."""
+    if not refused:
+        return None
+    why = str(refused.get("why") or "")
+    agent = refused.get("agent") or "the agent"
+    low = why.lower()
+    if "is not an object" in low or "is not a function" in low or "undefined" in low:
+        fix = ("The Agent Deck plugin doesn't match this {} version: update Agent Deck, or "
+               "answer in {} for now.").format(agent, agent)
+    elif "invalid option" in low or "doesn't match" in low:
+        fix = "The question changed in {}: answer it there.".format(agent)
+    elif "not pending" in low:
+        fix = "It was already answered or withdrawn."
+    else:
+        fix = "Answer it in {}.".format(agent)
+    return "{} refused the deck's answer ({}). {}".format(agent, why or "no reason given", fix)
+
+
 NO_DECK_AFTER_S = 10  # the deck says hi within ~2 s of a connection; bare MicroPython never
 
 

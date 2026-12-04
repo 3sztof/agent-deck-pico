@@ -375,6 +375,21 @@ def test_service_lock_sync_off_ignores_the_lock(monkeypatch):
     assert all("lk" not in f for f in frames(ser))
 
 
+def test_service_without_a_board_keeps_the_apps_view_current(monkeypatch):
+    # The app works without a deck: the menu shows the agents (use-without-board).
+    snaps = [{"t": "s", "w": [{"id": "A", "s": "run", "d": []}]},
+             {"t": "s", "w": [{"id": "A", "s": "done", "d": []}]}]
+    b = bridge.Bridge(None)
+    monkeypatch.setattr(b, "snapshot", lambda: snaps.pop(0) if len(snaps) > 1 else snaps[0])
+    monkeypatch.setattr(bridge, "RESEND_S", 0.05)
+    seen = []
+    svc = bridge.Service(b, on_state=lambda s: seen.append(s.get("snapshot")))
+    svc.watch(0.3)
+    states = [s["w"][0]["s"] for s in seen if s]
+    assert states[0] == "run" and states[-1] == "done"
+    assert svc.state()["cmux"] == "ok"
+
+
 def test_service_pause_closes_the_port_and_resume_reopens(monkeypatch):
     b = bridge.Bridge(None)
     svc = bridge.Service(b)

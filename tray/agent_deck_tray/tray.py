@@ -237,6 +237,11 @@ class TrayApp:
 
     # -- state --
     def _on_state(self, state):
+        refused = state.get("refused")
+        if refused and refused is not (getattr(self, "state", None) or {}).get("refused"):
+            hint = status.refused_hint(refused)
+            if hint:
+                self.notify(hint)
         self.state = state = dict(state, backend=self.backend, busy=getattr(self, "busy", ""))
         try:
             paths.write_status(state)
