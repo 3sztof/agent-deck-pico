@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/demo/icon.png" width="96" alt="Agent Deck icon">
-</p>
-
 <h1 align="center">Agent Deck</h1>
 
 <p align="center">
@@ -12,11 +8,16 @@
   screen, or a real one on your desk.
 </p>
 
+<hr>
+
 <p align="center">
-  <a href="https://github.com/sponsors/3sztof"><img src="https://img.shields.io/badge/GitHub%20Sponsors-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <sub>Free and open source. If it saves you some window switching, you can support it:</sub><br><br>
+  <a href="https://github.com/sponsors/3sztof"><img src="https://img.shields.io/badge/GitHub%20Sponsors-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
   &nbsp;
-  <a href="https://buymeacoffee.com/3sztof"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-ffdd00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://buymeacoffee.com/3sztof"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 </p>
+
+<hr>
 
 <p align="center">
   <img src="docs/demo/agent-deck.gif" width="286" alt="Agent Deck: the overview with the
