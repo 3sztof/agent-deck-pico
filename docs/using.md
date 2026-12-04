@@ -70,10 +70,11 @@ while your computer is locked, and while it's open, requests wait for an answer 
 do for the board. With a board plugged in too, both show the same requests; the first answer
 wins. The app remembers whether it was open.
 
-Settings (Settings > Bridge settings): `VIRTUAL_SHORTCUT` (the shortcut, e.g. `"ctrl+shift+d"`,
-`""` for none), `VIRTUAL_KEYS` (the keys for X Y A B, `"qwas"`), `VIRTUAL_ON_TOP` (keep it
-above other windows) and `VIRTUAL_SCALE` (2 = twice the size). On Linux, bind a desktop
-shortcut to `agent-deck virtual` instead.
+**Settings > Virtual deck keys...** changes them: the shortcut (`VIRTUAL_SHORTCUT`, e.g.
+`ctrl+shift+k`, empty for none), the four button keys (`VIRTUAL_KEYS`, for X Y A B, e.g.
+`ijkl`), whether it stays on top (`VIRTUAL_ON_TOP`) and its size (`VIRTUAL_SCALE`, 2 = twice
+as big). **Save and restart** applies them in a few seconds; the keycaps under the buttons
+follow. On Linux, bind a desktop shortcut to `agent-deck virtual` instead.
 
 ## When you lock your computer
 
