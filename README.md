@@ -79,9 +79,9 @@ libayatana-appindicator`), and for a physical deck give yourself the serial port
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/demo/menubar-icons.png" width="250" alt="The menu bar icon in each state, on dark and light menu bars"><br><b>Menu bar</b><br><sub>The icon's screen shows the most urgent state; the menu lists every session with a status dot.</sub></td>
-    <td align="center" width="33%"><img src="docs/demo/virtual-deck.png" width="170" alt="The virtual deck window: a dark deck with a permission request on screen, keycaps Q W A S under its buttons"><br><b>Virtual deck</b><br><sub>The deck in a small window. Keys <kbd>Q</kbd> <kbd>W</kbd> / <kbd>A</kbd> <kbd>S</kbd> press its X Y / A B buttons.</sub></td>
-    <td align="center" width="33%"><img src="case/img/assembly.png" width="200" alt="The physical deck in its 3D-printed case on the desk stand"><br><b>Physical deck</b><br><sub>A Pico 2 W and a Pimoroni Display Pack on your desk, with an LED you notice from across the room.</sub></td>
+    <td align="center"><img src="docs/demo/menubar-icons.png" height="150" alt="The menu bar icon in each state, on dark and light menu bars"><br><b>Menu bar</b><br><sub>The icon's screen shows the most urgent state; the menu lists every session with a status dot.</sub></td>
+    <td align="center"><img src="docs/demo/virtual-deck.png" height="150" alt="The virtual deck window: a dark deck with a permission request on screen, keycaps Q W A S under its buttons"><br><b>Virtual deck</b><br><sub>The deck in a small window. Keys <kbd>Q</kbd> <kbd>W</kbd> / <kbd>A</kbd> <kbd>S</kbd> press its X Y / A B buttons.</sub></td>
+    <td align="center"><img src="case/img/assembly.png" height="150" alt="The physical deck in its 3D-printed case on the desk stand"><br><b>Physical deck</b><br><sub>A Pico 2 W and a Pimoroni Display Pack on your desk, with an LED you notice from across the room.</sub></td>
   </tr>
 </table>
 
