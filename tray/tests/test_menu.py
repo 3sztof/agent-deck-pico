@@ -71,10 +71,11 @@ def test_virtual_deck_item_toggles_and_is_remembered(app, tmp_path, monkeypatch)
     monkeypatch.setattr(app, "refresh", lambda: None)
     app.virtual = None
     item = next(i for i in app._items() if i.key == "virtual")
-    assert item.text == "Show virtual deck"
+    assert item.text.startswith("Show virtual deck") and "\u2318D" in item.text, "the shortcut"
     item.action()
     assert started and (tmp_path / "virtual-deck").exists(), "remembered for the next start"
-    assert next(i for i in app._items() if i.key == "virtual").text == "Hide virtual deck"
+    assert next(i for i in app._items() if i.key == "virtual").text.startswith(
+        "Hide virtual deck")
     next(i for i in app._items() if i.key == "virtual").action()
     assert not app.virtual_open() and not (tmp_path / "virtual-deck").exists()
 

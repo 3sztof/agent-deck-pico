@@ -55,6 +55,24 @@ HIDE_WORKSPACES = []
 # their lock to logind (GNOME, KDE). False = the deck keeps showing everything.
 LOCK_SYNC = True
 
+# ---- virtual deck -------------------------------------------------------------------------
+# The deck in a window (menu: Show virtual deck). Keys that press its buttons while it has
+# focus, one letter each, in the deck's layout: X Y on top, A B below.
+VIRTUAL_KEYS = "qwas"
+
+# A shortcut, anywhere on the computer, that shows the virtual deck and gives it focus (and
+# hides it when it already has focus). Modifiers ctrl, alt (option), shift, cmd joined with
+# "+", then a letter or digit. "" = none. macOS; on Linux bind your desktop's own shortcut to
+# `agent-deck virtual --toggle`.
+VIRTUAL_SHORTCUT = "alt+cmd+d"
+
+# Keep the window above other windows. False (the default): it comes up with the shortcut and
+# goes behind other windows like any app.
+VIRTUAL_ON_TOP = False
+
+# Size: 1 = the deck's screen at its own 240 x 320, 2 = twice that.
+VIRTUAL_SCALE = 1
+
 # ---- limits -------------------------------------------------------------------------------
 # At most this many screens: one per agent tab, plus workspaces without one (the deck has a
 # ~6 KB line buffer; context is trimmed and excess decisions stay in cmux).

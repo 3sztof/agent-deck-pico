@@ -163,6 +163,7 @@ class TrayApp:
         def setup(icon):
             bridge.start_events(self.bridge, self.stop)
             self.service.serve_virtual(self.stop)  # the virtual deck window connects here
+            self._register_shortcut()
             threading.Thread(target=self._bridge_loop, name="bridge", daemon=True).start()
             threading.Thread(target=self._housekeeping, name="housekeeping",
                              daemon=True).start()
@@ -240,6 +241,19 @@ class TrayApp:
             log.info("bridge settings changed: restarting")
             self.restart()
 
+    def _register_shortcut(self):
+        from agent_deck_tray import hotkey
+
+        spec = getattr(settings, "VIRTUAL_SHORTCUT", "")
+        if not spec:
+            return
+        if hotkey.register(spec, lambda: _on_main(self.summon_virtual)):
+            log.info("virtual deck shortcut: %s", hotkey.label(spec))
+        elif sys.platform == "darwin":
+            log.warning("virtual deck shortcut %r not set (taken, or not understood)", spec)
+            self.notify("The virtual deck's shortcut {} couldn't be set: it may be taken. "
+                        "Pick another in Settings > Bridge settings.".format(spec))
+
     def quit(self, *_):
         self.stop.set()
         self.service.stop.set()
@@ -289,8 +303,11 @@ class TrayApp:
                               enabled=self.can_open, colour=row.state))
         # Only what needs doing gets a top-level line.
         items.append(SEP)
-        items.append(Item("Hide virtual deck" if self.virtual_open() else "Show virtual deck",
-                          self.toggle_virtual, key="virtual"))
+        from agent_deck_tray import hotkey
+
+        keys = hotkey.label(getattr(settings, "VIRTUAL_SHORTCUT", ""))
+        items.append(Item(("Hide virtual deck" if self.virtual_open() else "Show virtual deck")
+                          + ("   " + keys if keys else ""), self.toggle_virtual, key="virtual"))
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(
             st, self.version)
         newer = updates.available(self.release, __version__)
@@ -457,7 +474,7 @@ class TrayApp:
         return p is not None and p.poll() is None
 
     def toggle_virtual(self):
-        """Show or hide the virtual deck window (its own process, like the guide); the
+        """Menu: show or hide the virtual deck window (its own process, like the guide); the
         choice is remembered for the next start."""
         flag = paths.state_dir() / "virtual-deck"
         if self.virtual_open():
@@ -469,6 +486,20 @@ class TrayApp:
             flag.touch()
         self.refresh()
 
+    def summon_virtual(self):
+        """The shortcut (settings.VIRTUAL_SHORTCUT): open the window, or bring it to the
+        front with focus; when it already has focus, send it behind (the window decides)."""
+        if not self.virtual_open():
+            self.show_virtual()
+            (paths.state_dir() / "virtual-deck").touch()
+            self.refresh()
+            return
+        try:
+            self.virtual.stdin.write(b"toggle\n")
+            self.virtual.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
     def show_virtual(self):
         from agent_deck_tray import guide
 
@@ -476,8 +507,9 @@ class TrayApp:
             self.notify(guide.MISSING)
             return
         cmd, env = autostart.window_command("virtual")
+        # stdin: the shortcut's "toggle" lines; the window quits when the app goes away
         self.virtual = subprocess.Popen(cmd, env=env, start_new_session=True,
-                                        stdin=subprocess.DEVNULL)
+                                        stdin=subprocess.PIPE)
         log.info("virtual deck shown")
 
     def open_guide(self):

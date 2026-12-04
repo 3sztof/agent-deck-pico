@@ -100,6 +100,19 @@ def update_menu(icon, items):
         return False
 
 
+def activate():
+    """Bring this process's windows to the front with keyboard focus (Tk's focus_force alone
+    doesn't take focus from another app on macOS)."""
+    if not MAC:
+        return
+    try:
+        from AppKit import NSApplication
+
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+    except Exception:
+        pass
+
+
 _dots = {}  # status level -> NSImage (12 pt), made once
 
 

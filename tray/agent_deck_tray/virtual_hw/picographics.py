@@ -34,6 +34,16 @@ class PicoGraphics(bytearray):
         self.backlight = max(0.0, min(1.0, float(v)))
 
     def update(self):
+        # The board's push takes 19.5 ms and paces the deck's loop. Without it the loop spins
+        # (156 frames/s measured) and starves the window's thread of the GIL: key presses
+        # and clicks lagged (2026-12-04). Sleep out the rest of a 20 ms frame.
+        import time
+
+        now = time.monotonic()
+        wait = getattr(self, "_next", 0) - now
+        if wait > 0:
+            time.sleep(wait)
+        self._next = max(now, getattr(self, "_next", 0)) + 0.02
         self.frames += 1
 
     # -- pens --

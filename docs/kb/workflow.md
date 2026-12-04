@@ -207,3 +207,12 @@ When to use what:
   was "half a page" (user): scale 1 is the default.
 - bitmap8 (headings at scale 3+) is drawn with the Spleen 8x16 glyphs scaled into its cell:
   same size and place, a different face from the board.
+- Lag (2026-12-04, user: "significant delay" opening a tab with q): the bridge side was fast
+  (deck "go" to "gone" 63 ms over the socket: herdr-app `agent.focus` ~67 ms incl. raising
+  Herdr). The deck loop on CPython had no 19.5 ms display push to pace it: 156 frames/s,
+  holding the GIL against the window's Tk thread. `PicoGraphics.update()` now sleeps out a
+  20 ms frame: 43 frames/s, 2 % CPU.
+- Look (user): dark body with a bezel, pill buttons with a keycap under each saying which key
+  presses it (virtual_skin.py), not always on top; the app's shortcut (VIRTUAL_SHORTCUT,
+  default alt+cmd+d, Carbon RegisterEventHotKey: no Accessibility permission) brings it up
+  with focus, or sends it away when it has focus. ctrl+alt+d was taken on the user's Mac.
