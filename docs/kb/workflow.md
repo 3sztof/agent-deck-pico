@@ -187,3 +187,5 @@ When to use what:
 - Finder's icon cache: rewriting the bundle with a different `AgentDeck.icns`, `touch` and
   `lsregister -f` still returned the old icon from `NSWorkspace.iconForFile_` 3 s later.
   Not fixed yet (improve-icon-ux 1.3).
+- Menu bar, 2026-12-04 (user, dark mode): the deck-shaped icon with its whole screen in the
+  status colour reads clearly; the per-session status dots in the menu show on macOS 26.7.

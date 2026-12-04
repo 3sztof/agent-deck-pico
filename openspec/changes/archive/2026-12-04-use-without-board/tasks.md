@@ -11,7 +11,7 @@
 - [x] 2.1 `icons.status_dot(level, size)` and `menu.Item.colour`; `tray.py` gives every
   session row its level. Test in `tray/tests/test_status.py` (row colours) and
   `tray/tests/test_autostart.py` (the dot's colours).
-- [ ] 2.2 macOS: set the row images after building the menu and in `update_menu`. Check with
+- [x] 2.2 macOS: set the row images after building the menu and in `update_menu`. Check with
   a screenshot of the open menu (or the user's, if screenshots stay black).
 - [x] 2.3 Linux: dbusmenu `icon-data` in `MenuTree._apply`. Test in
   `tray/tests/test_linux_tray.py` (skips without libdbusmenu, as now); on-panel check later.
