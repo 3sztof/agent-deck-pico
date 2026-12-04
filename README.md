@@ -24,9 +24,9 @@ workspace.
 > [!TIP]
 > **No hardware needed to try it.** The Agent Deck app works on its own: its menu bar icon
 > lights up when an agent needs you or has finished, and its menu lists every session with a
-> status dot (click one to open it). **Show virtual deck** in the menu opens the deck itself
-> in a small always-on-top window (keys q w / a s are its X Y / A B buttons), so you can try
-> its screens, themes and approvals first. The same app is the deck's backend, so when you
+> status dot (click one to open it). **Show virtual deck** in the menu (or ⌥⌘D) opens the deck
+> itself in a small window (keys Q W / A S are its X Y / A B buttons), so you can try its
+> screens, themes and approvals first. The same app is the deck's backend, so when you
 > plug a deck in later it just starts showing the same sessions. Building one takes two parts that
 > snap together, a Pico 2 W and a Display Pack (below); the case is optional.
 

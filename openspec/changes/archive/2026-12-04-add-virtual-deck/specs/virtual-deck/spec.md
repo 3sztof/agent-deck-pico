@@ -9,15 +9,21 @@ without building one, with the same answers and safety rules as the USB deck.
 
 ### Requirement: The deck in a window
 
-The app SHALL offer a window that shows the deck's screen at 2x, with its four buttons and
-the LED, drawn by the deck's own code and board settings. The window SHALL stay on top of
-other windows.
+The app SHALL offer a small window that shows the deck's screen with its four buttons, a
+keycap under each naming the key that presses it, and the LED, drawn by the deck's own code
+and board settings. A global shortcut SHALL bring it to the front with focus.
 
 #### Scenario: Opening it
 
 - **WHEN** you choose Show virtual deck in the menu
-- **THEN** a window opens with the deck's overview in your board settings' theme, above other
-  windows, and the menu item becomes Hide virtual deck
+- **THEN** a window opens with the deck's overview in your board settings' theme, and the
+  menu item becomes Hide virtual deck
+
+#### Scenario: The shortcut
+
+- **WHEN** the virtual deck is behind other windows and you press Option-Command-D
+- **THEN** it comes to the front with keyboard focus; pressing it again while it has focus
+  sends it away
 
 #### Scenario: Keys and clicks
 

@@ -58,15 +58,22 @@ When an agent finishes, its tab shows YOUR TURN and a DONE card pops up (FAILED 
 
 ## The virtual deck
 
-**Show virtual deck** in the app's menu opens the deck in a small window that stays on top of
-other windows: the same screens, theme, pet and board settings as the board, drawn by the
-deck's own code. Its buttons are clickable, and while the window has focus the keys
-**q w / a s** are **X Y / A B** as laid out on the deck (hold a key to hold the button);
-Escape closes it. It gets the same sessions and answers the same way as a USB deck: hold Y
-to allow, nothing while your computer is locked, and while it's open, requests wait for an
-answer there as they do for the board. With a board plugged in too, both show the same
-requests; the first answer wins. **Hide virtual deck** closes it; the app remembers whether
-it was open. `VIRTUAL_DECK_SCALE = 2` in your board settings doubles its size.
+**Show virtual deck** in the app's menu (or **⌥⌘D** anywhere) opens the deck in a small
+window: the same screens, theme, pet and board settings as the board, drawn by the deck's own
+code. The keycap under each button says which key presses it: **Q W** are **X Y** on top,
+**A S** are **A B** below (hold a key to hold the button); the buttons are clickable too.
+Escape closes it. ⌥⌘D brings it to the front with focus, and sends it away again when it
+already has focus, so it doesn't need to stay on top of your work.
+
+It gets the same sessions and answers the same way as a USB deck: hold Y to allow, nothing
+while your computer is locked, and while it's open, requests wait for an answer there as they
+do for the board. With a board plugged in too, both show the same requests; the first answer
+wins. The app remembers whether it was open.
+
+Settings (Settings > Bridge settings): `VIRTUAL_SHORTCUT` (the shortcut, e.g. `"ctrl+shift+d"`,
+`""` for none), `VIRTUAL_KEYS` (the keys for X Y A B, `"qwas"`), `VIRTUAL_ON_TOP` (keep it
+above other windows) and `VIRTUAL_SCALE` (2 = twice the size). On Linux, bind a desktop
+shortcut to `agent-deck virtual` instead.
 
 ## When you lock your computer
 

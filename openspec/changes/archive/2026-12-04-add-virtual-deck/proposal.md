@@ -4,14 +4,14 @@
 
 People who aren't sure they want to build a deck can now see their agents in the app's menu,
 but not what the deck is like: its screens, themes, pet and button flow. A window that runs
-the deck itself (an always-on-top "virtual deck") lets them try the real thing first, and
+the deck itself (a "virtual deck") lets them try the real thing first, and
 gives developers a way to work on the deck's UI without a board.
 
 ## What Changes
 
-- **Menu > Show virtual deck** opens a small window (240 x 320, shown at 2x) with the deck's
-  screen, its four buttons (clickable, and keys X / Y / A / B) and the LED. It stays on top
-  of other windows and can be closed and reopened from the menu.
+- **Menu > Show virtual deck** (or the global shortcut, Option-Command-D) opens a small
+  window with the deck's screen, its four buttons (clickable, and keys Q W / A S, shown as
+  keycaps) and the LED. The shortcut brings it to the front with focus.
 - It runs the deck's own code (`device/main.py`, `theme.py`, `gfx.py`) on the computer,
   against a stand-in for the display, buttons and LED. Same screens, themes, pet and board
   settings (`~/.config/agent-deck/config.py`); no second copy of the UI to keep in step.
