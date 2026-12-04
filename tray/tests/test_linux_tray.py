@@ -86,7 +86,7 @@ def test_registers_once_per_watcher(icon):
 
 
 def sample(elapsed="5s", tabs=1, checked=True):
-    rows = [menu.Item("   tab %d - WORKING %s" % (i, elapsed), lambda: None)
+    rows = [menu.Item("   tab %d - WORKING %s" % (i, elapsed), lambda: None, colour="run")
             for i in range(tabs)]
     return [menu.Item("1 working", enabled=False), *rows, menu.SEP,
             menu.Item("Mode: herdr", submenu=[
@@ -111,6 +111,14 @@ def test_same_structure_keeps_item_ids():
     auto = tree.nodes[4][1]
     assert auto.property_get_int(Dbusmenu.MENUITEM_PROP_TOGGLE_STATE) == \
         Dbusmenu.MENUITEM_TOGGLE_STATE_UNCHECKED
+
+
+def test_session_rows_carry_their_status_dot():
+    tree = linux_tray.MenuTree(Dbusmenu, lambda r: None)
+    tree.set(sample("5s"))
+    row = tree.nodes[1][1]
+    data = row.property_get_byte_array(Dbusmenu.MENUITEM_PROP_ICON_DATA)
+    assert bytes(data[:8]) == b"\x89PNG\r\n\x1a\n"
 
 
 def test_new_row_rebuilds():

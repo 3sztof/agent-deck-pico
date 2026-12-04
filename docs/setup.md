@@ -6,6 +6,11 @@ checkout with `make`: [Development](development.md#working-from-a-checkout).
 
 ## The board
 
+The board is optional. Without one the app shows your agents in its menu bar icon and menu
+(a status dot per session; click a row to open it), and requests are answered where the
+agent runs, as when the deck is away. Plug a deck in at any time: it picks up the same
+sessions within a few seconds.
+
 **Flash firmware** (the guide, or **Board > Flash firmware** in the menu, or `agent-deck flash`)
 downloads Pimoroni MicroPython `v1.29.0-2` for the Pico 2 W from Pimoroni's GitHub release and
 checks its SHA-256 before using it. It then waits up to two minutes for the board's `RP2350`

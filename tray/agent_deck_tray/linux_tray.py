@@ -74,6 +74,22 @@ def pixmap(img):
     return img.width, img.height, argb
 
 
+_dot_cache = {}
+
+
+def dot_png(level):
+    """PNG bytes of a session row's status dot (dbusmenu icon-data), made once per level."""
+    if level not in _dot_cache:
+        import io
+
+        from agent_deck_tray import icons
+
+        b = io.BytesIO()
+        icons.status_dot(level, 16).save(b, "png")
+        _dot_cache[level] = b.getvalue()
+    return _dot_cache[level]
+
+
 def label(text):
     """dbusmenu labels take mnemonics: a single _ would vanish."""
     return text.replace("_", "__")
@@ -281,6 +297,11 @@ class MenuTree:
             node.property_set(D.MENUITEM_PROP_LABEL, label(it.text))
         if old is None or old.enabled != it.enabled:
             node.property_set_bool(D.MENUITEM_PROP_ENABLED, it.enabled)
+        if (old is None and it.colour) or (old is not None and old.colour != it.colour):
+            if it.colour:  # the session row's status dot; panels that ignore it show none
+                node.property_set_byte_array(D.MENUITEM_PROP_ICON_DATA, dot_png(it.colour))
+            else:
+                node.property_remove(D.MENUITEM_PROP_ICON_DATA)
         if it.checked is not None:
             if old is None:
                 node.property_set(D.MENUITEM_PROP_TOGGLE_TYPE,

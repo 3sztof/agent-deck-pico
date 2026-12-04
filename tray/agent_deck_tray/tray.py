@@ -107,6 +107,7 @@ class PystrayIcon:
             if key != self.structure or not macos.update_menu(self.icon, items):
                 self.structure = key
                 self.icon.update_menu()
+                macos.set_menu_dots(self.icon, items)  # pystray has no item images
         _on_main(now)
 
     def notify(self, message, title="Agent Deck"):
@@ -273,8 +274,8 @@ class TrayApp:
         st = self.state
         items = [Item(status.summary(st), enabled=False)]
         for i, row in enumerate(status.rows(st)[:12]):
-            items.append(Item("   " + row.label, self._opener(i) if self.can_open else None,
-                              enabled=self.can_open))
+            items.append(Item(row.label, self._opener(i) if self.can_open else None,
+                              enabled=self.can_open, colour=row.state))
         # Only what needs doing gets a top-level line.
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(
             st, self.version)

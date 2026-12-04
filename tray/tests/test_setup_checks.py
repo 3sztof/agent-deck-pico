@@ -38,7 +38,7 @@ def test_board_check_compares_versions():
     r = sc.board({"board": "connected", "hello": {"v": "old"}}, "abc")
     assert not r.ok and "Install" in r.fix and r.action == "install_board"
     r = sc.board({"board": "waiting", "hello": None}, "abc")
-    assert not r.ok and "USB" in r.fix
+    assert r.ok and "optional" in r.title and "USB" in r.detail, "the board is optional"
 
 
 def test_tui_check():

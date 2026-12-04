@@ -117,6 +117,19 @@ def tray_icon(level, dark=True, size=44, board=True):
     return img.resize((size, size), Image.LANCZOS)
 
 
+IDLE_DOT = (142, 146, 158, 255)  # grey: idle, no status
+
+
+def status_dot(level, size=24):
+    """A round dot in a session's status colour for its menu row (grey when idle)."""
+    s = 4 * size
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    r = s * 0.3
+    ImageDraw.Draw(img).ellipse((s / 2 - r, s / 2 - r, s / 2 + r, s / 2 + r),
+                                fill=COLOURS.get(level) or IDLE_DOT)
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def _blurred(size, draw, radius):
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
     draw(ImageDraw.Draw(layer))

@@ -183,10 +183,11 @@ def board(state, version):
     if state.get("board") == "paused":
         return Check(False, title, "Updating the board now.", "")
     if state.get("board") != "connected":
-        return Check(False, title, "No board found.",
-                     "Plug the Pico into USB. A brand-new board needs MicroPython first: "
-                     "press Flash firmware (or Board > Flash firmware in the menu).",
-                     action="flash")
+        # Optional: the app shows your agents without one (use-without-board).
+        return Check(True, "The board (optional)",
+                     "No board connected: the menu bar shows your agents on its own. To add "
+                     "the deck, plug a Pico into USB; a brand-new board needs MicroPython "
+                     "first (Flash firmware).", action="flash")
     hello = state.get("hello") or {}
     if not hello and not status.no_deck(state):
         return Check(False, title, "Connected; waiting for the deck to answer.")

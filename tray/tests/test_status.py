@@ -44,7 +44,9 @@ def test_summary_line():
     s = state(tab("A", "run"), tab("B", "run"), tab("C", "ask"))
     assert status.summary(s) == "1 needs you, 2 working"
     assert status.summary(state(tab("A", "idle"))) == "All quiet"
-    assert "board" in status.summary(state(board="waiting")).lower()
+    # no board is fine (use-without-board): before the first snapshot it's only waiting
+    assert status.summary(state(board="waiting")) == "Looking for your agents..."
+    assert status.summary(state(tab("A", "run"), board="waiting")) == "1 working"
     assert "password" in status.summary(state(cmux="cmux socket password: ERROR: Invalid"))
 
 
@@ -54,7 +56,7 @@ def test_board_line_and_update_check():
         "Board: connected, update available"
     assert status.board_line(state(hello={"t": "hi"}), "abc") == \
         "Board: connected, update available"
-    assert status.board_line(state(board="waiting"), "abc") == "Board: not connected"
+    assert status.board_line(state(board="waiting"), "abc") == "Board: not connected (optional)"
     assert status.board_line(state(board="paused"), "abc") == "Board: updating..."
     assert status.needs_update(state(hello={"v": "old"}), "abc")
     assert not status.needs_update(state(hello=None), "abc")  # unknown until it says hi

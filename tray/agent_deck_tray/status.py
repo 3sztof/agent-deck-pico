@@ -76,8 +76,8 @@ def summary(state):
         if "password" in err.lower():
             return "cmux refused the socket password: open Setup guide"
         return "{} not reachable: {}".format(state.get("backend") or "cmux", err[:60])
-    if lv == "noboard":
-        return "No board connected"
+    if lv == "noboard":  # no snapshot yet: the bridge is reading the agents
+        return "Looking for your agents..."
     counts = {}
     for w in tabs(state):
         counts[tab_state(w)] = counts.get(tab_state(w), 0) + 1
@@ -141,7 +141,7 @@ def board_line(state, version):
     if b == "paused":
         return "Board: updating..."
     if b != "connected":
-        return "Board: not connected"
+        return "Board: not connected (optional)"
     if no_deck(state):
         return "Board: connected, no deck on it"
     if needs_update(state, version):

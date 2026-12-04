@@ -87,6 +87,7 @@ def update_menu(icon, items):
                     continue
                 if ns.title() != it.text:
                     ns.setTitle_(it.text)
+                _set_dot(ns, it.colour)
                 ns.setEnabled_(it.enabled)
                 if it.checked is not None:
                     ns.setState_(NSOnState if it.checked else NSOffState)
@@ -94,6 +95,38 @@ def update_menu(icon, items):
                     walk(ns.submenu(), it.submenu)
 
         walk(nsmenu, items)
+        return True
+    except Exception:
+        return False
+
+
+_dots = {}  # status level -> NSImage (12 pt), made once
+
+
+def _set_dot(ns, level):
+    """A session row's coloured status dot as the menu item's image (None: no image)."""
+    if level is None:
+        if ns.image() is not None:
+            ns.setImage_(None)
+        return
+    if level not in _dots:
+        from agent_deck_tray import icons
+
+        _dots[level] = _nsimage(icons.status_dot(level, 24), 12)
+    if ns.image() is not _dots[level]:
+        ns.setImage_(_dots[level])
+
+
+def set_menu_dots(icon, items):
+    """After pystray (re)built the NSMenu: the dots on the session rows. False when it
+    can't (not macOS, pystray changed)."""
+    if not MAC:
+        return False
+    try:
+        nsmenu = icon._menu_handle[0]
+        for ns, it in zip(nsmenu.itemArray(), items, strict=False):
+            if not ns.isSeparatorItem():
+                _set_dot(ns, it.colour)
         return True
     except Exception:
         return False

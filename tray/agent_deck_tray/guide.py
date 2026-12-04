@@ -112,7 +112,8 @@ def save_password(pw):
 
 def button(c):
     """The button label for a check, or None."""
-    if c.action in BUTTONS and (not c.ok or c.action.startswith("remove_")):
+    if c.action in BUTTONS and (not c.ok or c.action.startswith("remove_")
+                                or c.action == "flash"):  # flash: the optional board step
         return BUTTONS[c.action]
     return None
 

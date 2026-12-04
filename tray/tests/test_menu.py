@@ -41,6 +41,18 @@ def test_tabs_reordering_keeps_the_structure(app):
     assert menu.structure(first) == menu.structure(app._items())
 
 
+def test_session_rows_start_with_their_status_dot(app):
+    from agent_deck_tray import icons
+
+    app.state["snapshot"]["w"] = [tab(1, "run"), tab(2, "done"), tab(3, "idle"),
+                                  dict(tab(4, "run"), d=[{"r": "R"}])]
+    rows = [i for i in app._items() if i.colour]
+    assert [r.colour for r in rows] == ["ask", "done", "run", "idle"]  # most urgent first
+    assert not rows[0].text.startswith(" "), "the dot replaces the old indent"
+    px = lambda lv: icons.status_dot(lv).getpixel((12, 12))[:3]  # noqa: E731
+    assert px("ask") == icons.COLOURS["ask"][:3] and px("idle") == icons.IDLE_DOT[:3]
+
+
 def test_a_new_tab_changes_the_structure(app):
     app.state["snapshot"]["w"] = [tab(1)]
     first = app._items()

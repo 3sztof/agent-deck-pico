@@ -21,11 +21,18 @@ agent's last reply). A workspace with several agent tabs gets one screen per tab
 workspace name and the tab title (`tab 1/2`); the overview groups those tabs under their
 workspace.
 
+> [!TIP]
+> **No hardware needed to try it.** The Agent Deck app works on its own: its menu bar icon
+> lights up when an agent needs you or has finished, and its menu lists every session with a
+> status dot (click one to open it). The same app is the deck's backend, so when you plug a
+> deck in later it just starts showing the same sessions. Building one takes two parts that
+> snap together, a Pico 2 W and a Display Pack (below); the case is optional.
+
 ## What you need
 
-- A [Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) with a
-  [Pimoroni Pico Display Pack 2.0](https://shop.pimoroni.com/products/pico-display-pack-2-0)
-  (320x240 screen, four buttons, RGB LED), and a USB data cable. No Wi-Fi is used.
+- Optional, for the deck: a [Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/)
+  with a [Pimoroni Pico Display Pack 2.0](https://shop.pimoroni.com/products/pico-display-pack-2-0)
+  (320x240 screen, four buttons, RGB LED), and a USB data cable. No soldering, no Wi-Fi.
 - Your agents running in one of these:
 
   | Multiplexer | Agent Deck works on | Mode in the app |

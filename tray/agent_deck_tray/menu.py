@@ -22,6 +22,7 @@ class Item:
     radio: bool = False
     enabled: bool = True
     key: str = ""  # what the action is about (a mode, a session), when that can change
+    colour: str = None  # a status level: a dot in that colour before the text (session rows)
 
 
 SEP = Item("-")
