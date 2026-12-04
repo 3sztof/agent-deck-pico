@@ -47,6 +47,18 @@ def test_parse_fields(board):
             se.parse(opt, text)
 
 
+def test_virtual_deck_keys_are_checked_before_saving():
+    bridge = {o.name: o for o in se.options("bridge")}
+    assert bridge["VIRTUAL_SHORTCUT"].section == "virtual deck"
+    assert se.parse(bridge["VIRTUAL_SHORTCUT"], "Ctrl + Shift + K") == "ctrl+shift+k"
+    assert se.parse(bridge["VIRTUAL_SHORTCUT"], "") == "", "empty = no shortcut"
+    assert se.parse(bridge["VIRTUAL_KEYS"], "IJKL") == "ijkl"
+    for opt, bad in (("VIRTUAL_SHORTCUT", "d"), ("VIRTUAL_SHORTCUT", "cmd+F13"),
+                     ("VIRTUAL_KEYS", "qqas"), ("VIRTUAL_KEYS", "qw")):
+        with pytest.raises(ValueError):
+            se.parse(bridge[opt], bad)
+
+
 def test_save_keeps_comments_and_other_lines(tmp_path):
     f = tmp_path / "config.py"
     f.write_text("# mine\nTHEME = 'deep_ocean'  # night\n\nHOLD_MS = 900\nFPS = 30\n")

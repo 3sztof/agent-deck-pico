@@ -12,7 +12,7 @@ WRAP = WIDTH - 70
 
 
 class TkSettings:
-    def __init__(self, which):
+    def __init__(self, which, section=None):
         import tkinter as tk
         from tkinter import ttk
 
@@ -56,20 +56,28 @@ class TkSettings:
 
         self.fields = {}
         self._scroll_area()
-        section = None
+        current, heads = None, {}
         for opt in self.form.options:
-            if opt.section != section:
-                section = opt.section
-                ttk.Label(self.body, text=(section or "general").capitalize(),
-                          font=("", 14, "bold")).pack(anchor="w", pady=(14, 2))
+            if opt.section != current:
+                current = opt.section
+                heads[current] = ttk.Label(self.body, text=(current or "general").capitalize(),
+                                           font=("", 14, "bold"))
+                heads[current].pack(anchor="w", pady=(14, 2))
                 ttk.Separator(self.body).pack(fill="x", pady=(0, 4))
             self._row(opt)
+        if section in heads:  # opened for one section (Settings > Virtual deck keys...)
+            self.root.after(150, lambda: self._scroll_to(heads[section]))
+
+    def _scroll_to(self, widget):
+        self.root.update_idletasks()
+        total = max(1, self.body.winfo_height())
+        self.canvas.yview_moveto(max(0.0, (widget.winfo_y() - 8) / total))
 
     def _scroll_area(self):
         tk, ttk = self.tk, self.ttk
         holder = ttk.Frame(self.root)
         holder.pack(fill="both", expand=True)
-        canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0)
+        canvas = self.canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0)
         bar = ttk.Scrollbar(holder, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
@@ -142,9 +150,9 @@ class TkSettings:
         self.root.mainloop()
 
 
-def main(which):
+def main(which, section=None):
     if which not in settings_edit.WHICH:
         print("which: board or bridge", file=sys.stderr)
         return 2
-    TkSettings(which).run()
+    TkSettings(which, section).run()
     return 0

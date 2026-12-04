@@ -335,6 +335,7 @@ class TrayApp:
             Item("Setup guide...", self.open_guide),
             Item("Board settings...", lambda: self.open_settings("board")),
             Item("Bridge settings...", lambda: self.open_settings("bridge")),
+            Item("Virtual deck keys...", lambda: self.open_settings("bridge", "virtual deck")),
             Item("Start at login", self.toggle_login, checked=autostart.login_enabled()),
             Item("Check for updates", self.check_updates_now),
             Item("Open log", lambda: autostart.open_path(paths.log_file())),
@@ -377,13 +378,14 @@ class TrayApp:
             self.restart()
         return choose
 
-    def open_settings(self, which):
-        """The settings window (a separate process, like the guide); the file in a text
-        editor when the window can't be shown here."""
+    def open_settings(self, which, section=None):
+        """The settings window (a separate process, like the guide), scrolled to section;
+        the file in a text editor when the window can't be shown here."""
         from agent_deck_tray import guide
 
         if guide.available():
-            cmd, env = autostart.window_command("settings", which)
+            extra = ["--section", section] if section else []
+            cmd, env = autostart.window_command("settings", which, *extra)
             subprocess.Popen(cmd, env=env, start_new_session=True)
             return
         from agent_deck_tray import settings_edit

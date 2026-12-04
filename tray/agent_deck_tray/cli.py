@@ -202,7 +202,7 @@ def cmd_settings(args):
     if guide.MAC:
         from agent_deck_tray import settings_window
 
-        return settings_window.main(args.which)
+        return settings_window.main(args.which, args.section)
     from agent_deck_tray import settings_gtk
 
     return settings_gtk.main(args.which)
@@ -273,6 +273,7 @@ def main(argv=None):
     m.set_defaults(fn=cmd_mode)
     s = sub.add_parser("settings", help="open a settings window")
     s.add_argument("which", choices=("board", "bridge"))
+    s.add_argument("--section", help="scroll to this section, e.g. \"virtual deck\"")
     s.set_defaults(fn=cmd_settings)
     c = sub.add_parser("connect", help="let the deck answer an agent")
     c.add_argument("agent", choices=("claude", "opencode", "cmux"))

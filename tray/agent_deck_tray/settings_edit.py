@@ -39,6 +39,26 @@ WORDS = {"MS": "(ms)", "S": "(s)", "H": "(h)", "FPS": "FPS", "LED": "LED", "SPI"
 SECTION = re.compile(r"^# ---- (.+?) -*$")
 
 
+def _shortcut(text):
+    from agent_deck_tray import hotkey
+
+    text = text.lower().replace(" ", "")
+    if text and not hotkey.parse(text):
+        raise ValueError("like alt+cmd+d: one or more of ctrl, alt, shift, cmd, then a letter "
+                         "or digit (empty = no shortcut)")
+    return text
+
+
+def _keys(text):
+    text = text.lower().replace(" ", "")
+    if len(text) != 4 or len(set(text)) != 4 or not all(c.isalnum() for c in text):
+        raise ValueError("four different letters or digits, for X Y A B (like qwas)")
+    return text
+
+
+CHECKS = {"VIRTUAL_SHORTCUT": _shortcut, "VIRTUAL_KEYS": _keys}  # the text means something
+
+
 class SaveError(ValueError):
     pass
 
@@ -229,6 +249,8 @@ def parse(opt, value):
                 return c
         raise ValueError("pick one of " + ", ".join(str(c) for c in opt.choices))
     text = str(value).strip()
+    if opt.name in CHECKS:
+        return CHECKS[opt.name](text)
     if isinstance(d, list):
         return [p.strip() for p in text.split(",") if p.strip()]
     if d is None or isinstance(d, str):

@@ -152,7 +152,7 @@ class GtkSettings:
         Gtk.main()
 
 
-def main(which):
+def main(which, section=None):  # section: GTK opens at the top
     if which not in settings_edit.WHICH:
         print("which: board or bridge", file=sys.stderr)
         return 2
