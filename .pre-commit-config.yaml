@@ -1,4 +1,4 @@
-# Runs before every commit: `pre-commit install` once per clone (the devcontainer does it).
+# Runs before every commit: `pre-commit install` once per clone (`make hooks`).
 # Three layers, because each catches what the others miss:
 #   gitleaks        known credential formats (tokens, keys, passwords in configs)
 #   detect-secrets  high-entropy strings and keyword heuristics; reviewed findings live in
@@ -28,7 +28,7 @@ repos:
 
   - repo: local
     hooks:
-      # The installed gitleaks binary (Homebrew on the Mac; the devcontainer image has it) over
+      # The installed gitleaks binary (Homebrew on the Mac) over
       # the staged changes. Upstream's `gitleaks` hook builds it from Go source on first use.
       - id: gitleaks
         name: gitleaks (staged changes)

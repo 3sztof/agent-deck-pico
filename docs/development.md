@@ -68,18 +68,19 @@ Screens for `PAGE`: `Agents`, `Ask`, `Question`, `Multi`, `Plan`, `Busy`, `Done`
 
 ## Devcontainer and commits
 
-`.devcontainer/` has Python, uv, Node, gh, OpenCode, gitleaks and pre-commit, for editing,
-testing and committing. The board stays on the Mac: Docker Desktop can't pass USB devices
-through, so flashing, deploying, shots and the bridge run on the host.
+`.devcontainer/` is the plain `mcr.microsoft.com/devcontainers/base:debian-12` image with git,
+for editing and committing. Tests, hooks, flashing, deploying, shots and the bridge run on the
+Mac: Docker Desktop can't pass USB devices through.
 
 Every commit runs `.pre-commit-config.yaml`: gitleaks and detect-secrets for credentials, and
 `tools/pii_check.py` for personal data (home-directory paths, email addresses, and the words in
 your local, gitignored `.pii-denylist`: put your workspace names, employer and aliases there).
-`make hooks` installs them in a clone (the devcontainer does it on create); `make scan` runs them
+`make hooks` installs them in a clone; `make scan` runs them
 over every file. Use made-up names in sample data and tests.
 
 Commits are GPG-signed. In the devcontainer, VS Code forwards your host's gpg-agent, so the
-secret key never enters the container; the setup script imports your public key from GitHub.
+secret key never enters the container. To sign there, import your public key once:
+`curl -fsSL https://github.com/<you>.gpg | gpg --import`.
 
 | Path | Purpose |
 |---|---|
