@@ -74,13 +74,18 @@ def font(size):
 
 
 def device(screen, button, rgb, level=40):
-    """The board in portrait: screen, X/Y above, A/B below, LED top right."""
+    """The board in portrait: screen, X/Y above, A/B below, the LED between X and Y. RGBA:
+    the body is drawn to the image's edge on a transparent background (it used to sit on
+    white with a 4 px margin: a light ring around the dark frame on GitHub)."""
     sw, sh = screen.width * SCALE, screen.height * SCALE
     w = sw + 2 * (PAD + BEZEL)
     h = sh + 2 * (PAD + BEZEL) + 2 * 46
-    img = Image.new("RGB", (w, h), (255, 255, 255))
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    mask = Image.new("L", (w * 4, h * 4), 0)  # smooth rounded corners: draw at 4x
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), radius=36 * 4,
+                                           fill=255)
+    img.paste(BODY + (255,), (0, 0, w, h), mask.resize((w, h), Image.LANCZOS))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((4, 4, w - 4, h - 4), radius=36, fill=BODY)
     top = PAD + 46
     d.rounded_rectangle((PAD, top, w - PAD, top + sh + 2 * BEZEL), radius=10, fill=BEZEL_C)
     img.paste(screen.resize((sw, sh), Image.NEAREST), (PAD + BEZEL, top + BEZEL))
@@ -100,12 +105,21 @@ def device(screen, button, rgb, level=40):
     if any(rgb):
         glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(glow).ellipse((lx - 30, ly - 30, lx + 30, ly + 30), fill=colour + (150,))
-        img.paste(glow.filter(ImageFilter.GaussianBlur(14)), (0, 0), glow.filter(
-            ImageFilter.GaussianBlur(14)))
+        img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
     d.ellipse((lx - 9, ly - 9, lx + 9, ly + 9), fill=colour if any(rgb) else (52, 54, 62),
               outline=(20, 20, 24), width=2)
     d.text((lx, ly + 26), "LED", font=font(14), anchor="mm", fill=(130, 134, 148))
     return img
+
+
+GIF_MATTE = (13, 17, 23)  # GitHub's dark background: a GIF has no soft alpha
+
+
+def on_matte(img, matte=GIF_MATTE):
+    """RGBA -> RGB on a solid background (for the GIF)."""
+    out = Image.new("RGB", img.size, matte)
+    out.paste(img, (0, 0), img)
+    return out
 
 
 def breathing(rgb, t):
@@ -184,7 +198,7 @@ def main():
         for ms, img in moving:  # the background and the pet, as the board drew them
             frames.append(frame(img))
             durations.append(ms)
-    small = [f.resize((f.width // 2, f.height // 2), Image.LANCZOS) for f in frames]
+    small = [on_matte(f.resize((f.width // 2, f.height // 2), Image.LANCZOS)) for f in frames]
     small[0].save(OUT / "agent-deck.gif", save_all=True, append_images=small[1:],
                   duration=durations, loop=0, optimize=True)
     print("wrote", len(frames), "frames ->", (OUT / "agent-deck.gif").relative_to(dev.ROOT))

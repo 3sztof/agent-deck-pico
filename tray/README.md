@@ -1,7 +1,8 @@
 # Agent Deck menu bar app
 
 A macOS menu bar app, or a tray icon on Linux, that runs the bridge between your multiplexer
-(the herdr app, herdr, the cmux app or cmux-tui) and the board. It shows your agents in the menu, opens
+(the herdr app, herdr, the cmux app or cmux-tui) and the deck: the board, the virtual deck
+window, or none at all. It shows your agents in the menu, opens
 their tabs, flashes and updates the board, connects your agents, and keeps your settings.
 
 ## Install
@@ -53,12 +54,13 @@ your agents' hooks keep working in password mode. To undo: set Socket control mo
 
 | Section | What's in it |
 |---|---|
-| Summary | "1 needs you, 2 working", or the problem (no board, cmux refused the password) |
-| One row per agent tab | its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab (greyed out on cmux-tui, which can't switch an attached window) |
+| Summary | "1 needs you, 2 working", or the problem (cmux refused the password) |
+| One row per agent tab | a status dot, its state and how long ("WORKING 12m", "YOUR TURN 30s ago"); click it to open the tab (greyed out on cmux-tui, which can't switch an attached window) |
+| **Show virtual deck** | the deck in a window, with its shortcut |
 | Only when needed | **Install agent-deck on the board** for a board without the deck; **Update agent-deck on the board** when the board runs older code; **Update Agent Deck to x.y.z** when a newer app release exists |
 | **Board** | connection, the code version on the board, Install / Update / Reinstall agent-deck on the board, Flash firmware (new board) |
 | **Mode** | which multiplexer: Automatic (shows what it picked), herdr app, herdr (terminal), cmux-tui; cmux app on macOS. With any but the cmux app chosen: **Session**, the live sessions. Choosing one restarts the app |
-| **Settings** | Setup guide, Board settings, Bridge settings, Start at login, Check for updates, Open log, the app's version |
+| **Settings** | Setup guide, Board settings, Bridge settings, Virtual deck keys, Start at login, Check for updates, Open log, the app's version |
 | Quit Agent Deck | |
 
 **Omarchy with the Shibumi bar:** Shibumi keeps its own list of pinned tray icons, separate
@@ -66,11 +68,17 @@ from Omarchy's bar. The first time, Agent Deck is in Shibumi's "Tray Apps" drawe
 there to keep it on the bar.
 
 <p align="center"><img src="../docs/demo/menubar-icons.png" width="600" alt="The menu bar
-icon on dark and light menu bars: an amber dot needs you, red failed, green finished, blue
-working, no dot all quiet; a dimmed, hollow deck with a slash means no board"></p>
+icon on dark and light menu bars: the deck's face, its screen amber when an agent needs you,
+red failed, green finished, blue working, plain when all is quiet; a dimmed, hollow deck with
+a slash means no board"></p>
 
-The icon is the deck. Its dot has the colour of the deck's LED, most urgent first. Without a
-board the deck is drawn dimmed and hollow; the dot still shows your agents.
+The icon is the deck's face: screen, four buttons and the LED. Its screen fills with the most
+urgent colour (amber needs you, red failed, green finished, blue working). Without a board the
+deck is drawn dimmed and hollow; the colour still shows your agents. Every session row in the
+menu starts with a dot in the same colours.
+
+**Show virtual deck** (or ⌃⌥⌘D) opens the deck in a small window; **Settings > Virtual deck
+keys...** changes its shortcut and button keys ([Using the deck](../docs/using.md#the-virtual-deck)).
 
 **Install / Update / Reinstall agent-deck on the board** does what `make deploy` does: it
 pauses the bridge, stops the deck, copies the files shipped with the app plus your board

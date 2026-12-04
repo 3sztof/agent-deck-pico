@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import demo  # noqa: E402
 
 LABELS = {  # button: lines under its title
-    "X": ["deny / next option", "or: open the tab in cmux"],
+    "X": ["deny / next option", "or: open the session"],
     "Y": ["hold: allow / approve plan", "tap: pick an answer", "or: scroll the reply"],
     "A": ["previous screen", "hold: the overview"],
     "B": ["next screen", "hold: keep going"],
@@ -26,11 +26,11 @@ LINE_H = 28
 
 
 def main():
-    shots = {name: screen for name, _, _, _, screen in demo.scenes(demo.RAW.read_text())}
+    shots = {sc[0]: sc[4] for sc in demo.scenes(demo.RAW.read_text())}
     dev_img = demo.device(shots["overview"], "-", (0, 0, 0))
     w, h = dev_img.size
     out = Image.new("RGB", (w + 2 * SIDE, TOP + h + BOTTOM), (255, 255, 255))
-    out.paste(dev_img, (SIDE, TOP))
+    out.paste(dev_img, (SIDE, TOP), dev_img)  # RGBA: the body's rounded edge on white
     d = ImageDraw.Draw(out)
     title, body = demo.font(26), demo.font(20)
     p = demo.PAD
