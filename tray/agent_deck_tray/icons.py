@@ -1,13 +1,17 @@
-"""Menu bar and app icons, drawn with Pillow at 4x and scaled down for smooth edges.
+"""Menu bar and app icons, drawn with Pillow at 4x and scaled down for smooth edges. Both
+show the deck as you see it on the desk: the printed face plate (case/agent_deck_case.scad,
+52 x 65 mm) with the screen window, the X / Y buttons at the top with the LED between them,
+and A / B at the bottom.
 
-Menu bar (tray_icon): the deck in portrait, a screen in a frame, as a black-on-transparent
-template shape (macOS tints it like every other menu bar icon: light, dark, highlighted).
-The LED dot is drawn separately (tray_dot) in the status colour, outside the template, so it
-keeps its colour. Board connected: solid outline, filled screen. No board: a thin outline and
-an empty screen with a slash, so you can tell at a glance even when the dot shows agent state.
+Menu bar (tray_template / tray_icon): the face's outline, the screen, four buttons and the
+LED, as a black-on-transparent template shape (macOS tints it like every other menu bar
+icon: light, dark, highlighted). The status colour (tray_dot) fills the whole screen,
+outside the template so it keeps its colour: an LED-sized dot was too small to see at 18 pt
+(2026-12-04). Board connected: solid outline, a filled (or coloured) screen. No board: a
+thin outline and an empty screen with a slash; the colour then fills only its inside.
 
 App icon (app_icon): macOS's icon grid (a 824/1024 rounded square with its shadow margin):
-the board in a dark case with its screen, four buttons and a green LED.
+the white face plate with the screen showing three status rows and the LED glowing green.
 """
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,55 +27,83 @@ COLOURS = {
 
 # A status item image is 18 pt tall in a 22 pt menu bar (Apple's HIG); 2x for Retina.
 MENU_PT = 18
-DOT_Y = 0.74  # the LED's centre, as a fraction of the icon's height
+
+# The face plate in mm (case/agent_deck_case.scad out_w x out_h) and its screen window.
+CASE_W, CASE_H = 52.2, 64.8
+WIN_W, WIN_H = 33.0, 43.0
+LED_Y = 28.4  # the LED above the centre (the top button strip)
+
+
+def _menu_layout(s):
+    """The menu bar shape on an s x s canvas, laid out on the 36 px (18 pt @2x) grid it is
+    shown at: the face, its screen in the middle, the four buttons (X / Y above it, A / B
+    below) and the LED between X and Y. The button strips are taller than on the real case
+    (11 of 65 mm) so the buttons and the LED read at 18 pt."""
+    g = s / 36
+    face = (6 * g, 0.5 * g, 30 * g, 35.5 * g)
+    screen = (10 * g, 10 * g, 26 * g, 26 * g)
+    top, bottom = 5.5 * g, 30.5 * g
+    buttons = [(11.5 * g, top), (24.5 * g, top), (11.5 * g, bottom), (24.5 * g, bottom)]
+    led = (18 * g, top)
+    return face, screen, buttons, led, g
+
+
+DOT_Y = 0.5  # the coloured screen's centre, as a fraction of the height
+DOT_R = 2.3  # LED radius on the 36 px grid
+BUTTON_R = 2.1
 
 
 def _deck_shape(s, board, ink, cut_dot=True):
-    """The deck outline on an s x s transparent canvas. The LED spot is cut out of the
-    frame so a dot drawn there reads cleanly."""
+    """The face on an s x s transparent canvas: outline, screen, four buttons and the LED
+    as a small ring. cut_dot: a status colour is shown, so leave the screen out (tray_dot
+    fills it) with a thin clear gap around it."""
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    w = round(s * (0.085 if board else 0.055))
-    frame = (s * 0.2, s * 0.04, s * 0.8, s * 0.96)
-    screen = (s * 0.32, s * 0.16, s * 0.68, s * 0.56)
-    d.rounded_rectangle(frame, radius=round(s * 0.12), outline=ink, width=w)
-    if board:
-        d.rounded_rectangle(screen, radius=round(s * 0.04), fill=ink)
-    else:
-        thin = max(2, w // 2)
-        d.rounded_rectangle(screen, radius=round(s * 0.04), outline=ink, width=thin)
-        d.line((screen[0] + w, screen[3] - w, screen[2] - w, screen[1] + w), fill=ink, width=thin)
-    if cut_dot:  # a ring of clear space around the dot, inside the frame
-        r = s * 0.125
-        cx, cy = s * 0.5, s * DOT_Y
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 0))
+    face, screen, buttons, (lx, ly), g = _menu_layout(s)
+    w = round(g * (2.4 if board else 1.6))
+    d.rounded_rectangle(face, radius=5 * g, outline=ink, width=w)
+    if not board:
+        thin = max(2, round(g * 1.2))
+        d.rounded_rectangle(screen, radius=1.2 * g, outline=ink, width=thin)
+        d.line((screen[0] + 2 * g, screen[3] - 2 * g, screen[2] - 2 * g, screen[1] + 2 * g),
+               fill=ink, width=thin)
+    elif not cut_dot:
+        d.rounded_rectangle(screen, radius=1.2 * g, fill=ink)
+    r = BUTTON_R * g
+    for bx, by in buttons:
+        d.ellipse((bx - r, by - r, bx + r, by + r), fill=ink)
+    r = DOT_R * g
+    d.ellipse((lx - r, ly - r, lx + r, ly + r), outline=ink, width=max(2, round(g)))
     return img
 
 
-def _dot(s, level):
+def _dot(s, level, board=True):
+    """The status colour: the whole screen lights up in it (the LED alone was too small to
+    see at 18 pt). Without a board the screen is an outline, so only its inside is filled."""
     colour = COLOURS.get(level)
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     if colour:
-        d = ImageDraw.Draw(img)
-        r = s * 0.095
-        cx, cy = s * 0.5, s * DOT_Y
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=colour)
+        screen, g = _menu_layout(s)[1], s / 36
+        inset = 0 if board else 1.8 * g
+        box = (screen[0] + inset, screen[1] + inset, screen[2] - inset, screen[3] - inset)
+        ImageDraw.Draw(img).rounded_rectangle(box, radius=1.2 * g, fill=colour)
     return img
 
 
-def tray_template(size=2 * MENU_PT, board=True):
-    """Black shape on transparent, for an NSImage template (macOS tints it)."""
+def tray_template(size=2 * MENU_PT, board=True, level="idle"):
+    """Black shape on transparent, for an NSImage template (macOS tints it). With a status
+    colour the screen is left out for tray_dot."""
     s = 4 * size
     alpha = 255 if board else 140
-    return _deck_shape(s, board, (0, 0, 0, alpha), cut_dot=False).resize((size, size),
-                                                                          Image.LANCZOS)
+    return _deck_shape(s, board, (0, 0, 0, alpha), cut_dot=bool(COLOURS.get(level))).resize(
+        (size, size), Image.LANCZOS)
 
 
-def tray_dot(level, size=2 * MENU_PT):
-    """Only the coloured LED dot (transparent elsewhere), or None when idle."""
+def tray_dot(level, size=2 * MENU_PT, board=True):
+    """Only the coloured screen (transparent elsewhere), or None when idle."""
     if not COLOURS.get(level):
         return None
-    return _dot(4 * size, level).resize((size, size), Image.LANCZOS)
+    return _dot(4 * size, level, board).resize((size, size), Image.LANCZOS)
 
 
 def tray_icon(level, dark=True, size=44, board=True):
@@ -81,24 +113,28 @@ def tray_icon(level, dark=True, size=44, board=True):
     alpha = 235 if board else 120
     ink = (255, 255, 255, alpha) if dark else (0, 0, 0, alpha - 15)
     img = _deck_shape(s, board, ink, cut_dot=bool(COLOURS.get(level)))
-    img.alpha_composite(_dot(s, level))
+    img.alpha_composite(_dot(s, level, board))
     return img.resize((size, size), Image.LANCZOS)
 
 
+def _blurred(size, draw, radius):
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw(ImageDraw.Draw(layer))
+    return layer.filter(ImageFilter.GaussianBlur(radius))
+
+
 def app_icon(size=1024):
-    """The board as an app icon on macOS's grid: 824/1024 body, 100 px margin for the
-    shadow."""
+    """The deck's face plate as an app icon on macOS's grid: 824/1024 tile, 100 px margin
+    for the shadow."""
     s = 4 * size
     u = s / 1024
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
 
-    # body with a soft drop shadow
+    # the tile: dark blue-grey gradient with a soft drop shadow
     body = (100 * u, 100 * u, 924 * u, 924 * u)
-    shadow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle(
+    img.alpha_composite(_blurred((s, s), lambda d: d.rounded_rectangle(
         (body[0], body[1] + 12 * u, body[2], body[3] + 12 * u), radius=185 * u,
-        fill=(0, 0, 0, 110))
-    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(18 * u)))
+        fill=(0, 0, 0, 110)), 18 * u))
     grad = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     gd = ImageDraw.Draw(grad)
     top, bottom = (58, 66, 92), (22, 26, 38)
@@ -110,32 +146,41 @@ def app_icon(size=1024):
     mask = Image.new("L", (s, s), 0)
     ImageDraw.Draw(mask).rounded_rectangle(body, radius=185 * u, fill=255)
     img.paste(grad, (0, 0), mask)
-    d = ImageDraw.Draw(img)
 
-    # the board: a portrait PCB with the screen, four buttons and the LED
-    pcb = (300 * u, 170 * u, 724 * u, 854 * u)
-    d.rounded_rectangle(pcb, radius=46 * u, fill=(12, 14, 20, 255),
-                        outline=(96, 108, 140, 255), width=round(8 * u))
-    screen = (348 * u, 230 * u, 676 * u, 640 * u)
-    d.rounded_rectangle(screen, radius=18 * u, fill=(8, 40, 28, 255))
-    # a few deck-like rows on the screen
-    for i, (w, c) in enumerate(((0.8, (52, 211, 120)), (0.55, (80, 150, 255)),
-                                (0.7, (255, 184, 0)))):
-        y = screen[1] + (50 + i * 115) * u
-        d.rounded_rectangle((screen[0] + 30 * u, y, screen[0] + 30 * u + w * 268 * u,
-                             y + 60 * u), radius=12 * u, fill=c + (255,))
-    for bx, by in ((380, 700), (644, 700), (380, 800), (644, 800)):
-        r = 26 * u
-        d.ellipse((bx * u - r, by * u - r, bx * u + r, by * u + r), fill=(150, 160, 185, 255))
-    # the LED, glowing green
-    glow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    r = 46 * u
-    cx, cy = 512 * u, 750 * u
-    ImageDraw.Draw(glow).ellipse((cx - r * 1.8, cy - r * 1.8, cx + r * 1.8, cy + r * 1.8),
-                                 fill=(52, 211, 120, 150))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(26 * u)))
+    # the face plate, white like the printed case, with its own shadow
+    mm = 11.0 * u
+    cx, cy = 512 * u, 512 * u
+    hw, hh = CASE_W / 2 * mm, CASE_H / 2 * mm
+    face = (cx - hw, cy - hh, cx + hw, cy + hh)
+    img.alpha_composite(_blurred((s, s), lambda d: d.rounded_rectangle(
+        (face[0], face[1] + 10 * u, face[2], face[3] + 10 * u), radius=9 * mm,
+        fill=(0, 0, 0, 140)), 14 * u))
     d = ImageDraw.Draw(img)
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=COLOURS["done"])
+    d.rounded_rectangle(face, radius=9 * mm, fill=(240, 241, 244, 255),
+                        outline=(200, 203, 212, 255), width=round(1.1 * mm))
+    ww, wh = WIN_W / 2 * mm, (WIN_H - 4) / 2 * mm  # a little shorter: room for the buttons
+    screen = (cx - ww, cy - wh, cx + ww, cy + wh)
+    d.rounded_rectangle(screen, radius=1.6 * mm, fill=(10, 22, 40, 255))
+    # three status rows, as on the deck's overview
+    sx, sw = screen[0] + 3.5 * mm, (screen[2] - screen[0]) - 7 * mm
+    for i, (f, c) in enumerate(((0.85, COLOURS["done"]), (0.6, COLOURS["run"]),
+                                (0.75, COLOURS["ask"]))):
+        y = screen[1] + (5 + i * 11) * mm
+        d.rounded_rectangle((sx, y, sx + f * sw, y + 6 * mm), radius=1.4 * mm, fill=c)
+    # the four buttons: X / Y either side of the LED at the top, A / B at the bottom
+    r = 3.2 * mm
+    for sy in (-1, 1):
+        y = cy + sy * LED_Y * mm
+        for side in (-1, 1):
+            bx = cx + side * 11.5 * mm
+            d.ellipse((bx - r, y - r, bx + r, y + r), fill=(150, 156, 172, 255),
+                      outline=(120, 126, 142, 255), width=round(0.5 * mm))
+    # the LED, glowing green
+    lx, ly, r = cx, cy - LED_Y * mm, 1.9 * mm
+    img.alpha_composite(_blurred((s, s), lambda d: d.ellipse(
+        (lx - 5 * mm, ly - 5 * mm, lx + 5 * mm, ly + 5 * mm),
+        fill=COLOURS["done"][:3] + (170,)), 3 * mm))
+    ImageDraw.Draw(img).ellipse((lx - r, ly - r, lx + r, ly + r), fill=COLOURS["done"])
     return img.resize((size, size), Image.LANCZOS)
 
 

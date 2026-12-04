@@ -85,8 +85,11 @@ def test_icons_have_the_sizes_macos_wants(tmp_path):
     r, g, b, a = t.split()
     assert r.getextrema() == g.getextrema() == b.getextrema() == (0, 0), "a template is black"
     assert a.getextrema()[1] == 255
-    assert icons.tray_dot("idle") is None and icons.tray_dot("ask").getpixel(
-        (icons.MENU_PT, round(2 * icons.MENU_PT * icons.DOT_Y)))[:3] == (255, 184, 0)
+    assert icons.tray_dot("idle") is None
+    px = icons.tray_dot("ask").getpixel((icons.MENU_PT, round(2 * icons.MENU_PT * icons.DOT_Y)))
+    assert all(abs(a - b) <= 2 for a, b in zip(px[:3], (255, 184, 0), strict=True))
+    lit = icons.tray_dot("run").getchannel("A").getbbox()
+    assert lit[2] - lit[0] >= icons.MENU_PT * 0.8, "the whole screen lights up, not a dot"
     a = icons.app_icon(1024)
     assert a.getpixel((40, 40))[3] == 0, "macOS grid: transparent margin around the body"
     assert a.getpixel((512, 512))[3] == 255

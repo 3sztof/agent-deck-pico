@@ -2,7 +2,7 @@
 AppKit can't be imported, so callers don't need to check.
 
 - set_status_image: the menu bar icon as a template NSImage (macOS tints it to match the
-  menu bar and the highlight, like system icons) with the coloured LED dot drawn on top
+  menu bar and the highlight, like system icons) with the status colour filling its screen
   in its own colour. pystray only sets a flat PNG, which looked off next to native icons.
 - dock_identity: a window from this Python process (the setup guide) shows in the Dock as
   "Agent Deck" with the app's icon, not as "Python 3.14" with a generic one.
@@ -40,8 +40,8 @@ def status_image(level, board):
     from agent_deck_tray import icons
 
     pt = icons.MENU_PT
-    shape = _nsimage(icons.tray_template(2 * pt, board), pt)
-    dot = icons.tray_dot(level, 2 * pt)
+    shape = _nsimage(icons.tray_template(2 * pt, board, level), pt)
+    dot = icons.tray_dot(level, 2 * pt, board)
     if dot is None:
         shape.setTemplate_(True)
         return shape
