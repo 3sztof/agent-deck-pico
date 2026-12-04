@@ -54,6 +54,7 @@ def test_virtual_deck_keys_are_checked_before_saving():
     assert se.parse(bridge["VIRTUAL_SHORTCUT"], "") == "", "empty = no shortcut"
     assert se.parse(bridge["VIRTUAL_KEYS"], "IJKL") == "ijkl"
     for opt, bad in (("VIRTUAL_SHORTCUT", "d"), ("VIRTUAL_SHORTCUT", "cmd+F13"),
+                     ("VIRTUAL_SHORTCUT", "alt+cmd+d"),  # macOS: hides the Dock
                      ("VIRTUAL_KEYS", "qqas"), ("VIRTUAL_KEYS", "qw")):
         with pytest.raises(ValueError):
             se.parse(bridge[opt], bad)

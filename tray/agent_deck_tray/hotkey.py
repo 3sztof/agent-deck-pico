@@ -2,7 +2,7 @@
 RegisterEventHotKey through ctypes. It needs no Accessibility permission, and only the
 registered key reaches us, never other typing. Checked on macOS 26.7, 2026-12-04.
 
-    parse("alt+cmd+d") -> (keycode, modifiers) or None
+    parse("ctrl+alt+cmd+d") -> (keycode, modifiers) or None
     register(spec, callback) -> True when the shortcut is live
 """
 
@@ -19,12 +19,37 @@ KEYS.update({"1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7":
              "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45,
              "m": 46})
 
+# macOS's own shortcuts: a hotkey registered on one of these still fires, and so does the
+# system's action (alt+cmd+d hid the Dock along with opening the virtual deck, 2026-12-04).
+SYSTEM = {"alt+cmd+d": "shows and hides the Dock", "cmd+space": "opens Spotlight",
+          "ctrl+cmd+q": "locks the screen", "ctrl+cmd+f": "toggles full screen",
+          "cmd+tab": "switches apps", "shift+cmd+3": "takes a screenshot",
+          "shift+cmd+4": "takes a screenshot", "shift+cmd+5": "opens the screenshot tool",
+          "alt+cmd+esc": "opens Force Quit", "cmd+h": "hides the app", "cmd+q": "quits",
+          "cmd+w": "closes the window", "cmd+m": "minimises the window"}
+
 _keep = []  # the handler and hotkey refs must outlive the call
 
 
+def canonical(spec):
+    """'Cmd + Alt + D' -> 'alt+cmd+d' (modifiers in a fixed order), or '' when not valid."""
+    parsed = parse(spec)
+    if not parsed:
+        return ""
+    _, mods = parsed
+    names = [n for bit, n in ((0x1000, "ctrl"), (0x0800, "alt"), (0x0200, "shift"),
+                              (0x0100, "cmd")) if mods & bit]
+    return "+".join(names + [str(spec).split("+")[-1].strip().lower()])
+
+
+def system_use(spec):
+    """What macOS does with this shortcut, or None when it's free of system use."""
+    return SYSTEM.get(canonical(spec))
+
+
 def parse(spec):
-    """'alt+cmd+d' -> (keycode, modifier bits); None if empty or not understood. A shortcut
-    needs at least one modifier (a bare letter would steal typing)."""
+    """'ctrl+alt+cmd+d' -> (keycode, modifier bits); None if empty or not understood. A
+    shortcut needs at least one modifier (a bare letter would steal typing)."""
     parts = [p.strip().lower() for p in str(spec or "").split("+") if p.strip()]
     if len(parts) < 2 or parts[-1] not in KEYS or not all(p in MODS for p in parts[:-1]):
         return None
@@ -35,7 +60,7 @@ def parse(spec):
 
 
 def label(spec):
-    """'alt+cmd+d' -> '⌥⌘D' (macOS order: ctrl, option, shift, cmd)."""
+    """'ctrl+alt+cmd+d' -> '⌃⌥⌘D' (macOS order: ctrl, option, shift, cmd)."""
     parsed = parse(spec)
     if not parsed:
         return ""
@@ -49,7 +74,7 @@ def register(spec, callback):
     """Call callback() (on the main thread's event loop) when the shortcut is pressed.
     False when it can't: not macOS, a bad spec, or the combination is taken."""
     parsed = parse(spec)
-    if sys.platform != "darwin" or not parsed:
+    if sys.platform != "darwin" or not parsed or system_use(spec):
         return False
     try:
         carbon = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")

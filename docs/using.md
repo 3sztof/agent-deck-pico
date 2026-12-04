@@ -58,11 +58,11 @@ When an agent finishes, its tab shows YOUR TURN and a DONE card pops up (FAILED 
 
 ## The virtual deck
 
-**Show virtual deck** in the app's menu (or **⌥⌘D** anywhere) opens the deck in a small
+**Show virtual deck** in the app's menu (or **⌃⌥⌘D** anywhere) opens the deck in a small
 window: the same screens, theme, pet and board settings as the board, drawn by the deck's own
 code. The keycap under each button says which key presses it: **Q W** are **X Y** on top,
 **A S** are **A B** below (hold a key to hold the button); the buttons are clickable too.
-Escape closes it. ⌥⌘D brings it to the front with focus, and sends it away again when it
+Escape closes it. ⌃⌥⌘D brings it to the front with focus, and sends it away again when it
 already has focus, so it doesn't need to stay on top of your work.
 
 It gets the same sessions and answers the same way as a USB deck: hold Y to allow, nothing

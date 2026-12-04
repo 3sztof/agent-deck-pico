@@ -64,7 +64,11 @@ def test_shortcut_parsing():
     assert hotkey.parse("ctrl + shift + 5") == (23, 0x1000 | 0x0200)
     assert hotkey.parse("d") is None, "a bare key would steal typing"
     assert hotkey.parse("cmd+F13") is None and hotkey.parse("") is None
-    assert hotkey.label("alt+cmd+d") == "\u2325\u2318D"
+    assert hotkey.label("ctrl+alt+cmd+d") == "\u2303\u2325\u2318D"
+    # macOS's own shortcuts still fire alongside ours: alt+cmd+d hid the Dock (2026-12-04)
+    assert hotkey.system_use("Cmd + Alt + D") == "shows and hides the Dock"
+    assert hotkey.system_use("ctrl+alt+cmd+d") is None
+    assert not hotkey.register("alt+cmd+d", lambda: None)
 
 
 def test_the_window_skin_shows_which_key_presses_each_button():

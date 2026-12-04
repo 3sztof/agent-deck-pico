@@ -21,7 +21,7 @@ and board settings. A global shortcut SHALL bring it to the front with focus.
 
 #### Scenario: The shortcut
 
-- **WHEN** the virtual deck is behind other windows and you press Option-Command-D
+- **WHEN** the virtual deck is behind other windows and you press Control-Option-Command-D
 - **THEN** it comes to the front with keyboard focus; pressing it again while it has focus
   sends it away
 

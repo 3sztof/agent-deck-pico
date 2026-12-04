@@ -62,9 +62,9 @@ VIRTUAL_KEYS = "qwas"
 
 # A shortcut, anywhere on the computer, that shows the virtual deck and gives it focus (and
 # hides it when it already has focus). Modifiers ctrl, alt (option), shift, cmd joined with
-# "+", then a letter or digit. "" = none. macOS; on Linux bind your desktop's own shortcut to
-# `agent-deck virtual --toggle`.
-VIRTUAL_SHORTCUT = "alt+cmd+d"
+# "+", then a letter or digit. "" = none. macOS's own shortcuts (alt+cmd+d hides the Dock)
+# are refused. macOS; on Linux bind your desktop's own shortcut to `agent-deck virtual`.
+VIRTUAL_SHORTCUT = "ctrl+alt+cmd+d"
 
 # Keep the window above other windows. False (the default): it comes up with the shortcut and
 # goes behind other windows like any app.

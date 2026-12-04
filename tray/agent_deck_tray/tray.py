@@ -247,7 +247,12 @@ class TrayApp:
         spec = getattr(settings, "VIRTUAL_SHORTCUT", "")
         if not spec:
             return
-        if hotkey.register(spec, lambda: _on_main(self.summon_virtual)):
+        if hotkey.system_use(spec):
+            log.warning("virtual deck shortcut %r is macOS's own: not set", spec)
+            self.notify("The virtual deck's shortcut {} is macOS's own (it {}). Pick another "
+                        "in Settings > Virtual deck keys.".format(hotkey.label(spec),
+                                                                 hotkey.system_use(spec)))
+        elif hotkey.register(spec, lambda: _on_main(self.summon_virtual)):
             log.info("virtual deck shortcut: %s", hotkey.label(spec))
         elif sys.platform == "darwin":
             log.warning("virtual deck shortcut %r not set (taken, or not understood)", spec)
@@ -305,7 +310,8 @@ class TrayApp:
         items.append(SEP)
         from agent_deck_tray import hotkey
 
-        keys = hotkey.label(getattr(settings, "VIRTUAL_SHORTCUT", ""))
+        spec = getattr(settings, "VIRTUAL_SHORTCUT", "")
+        keys = "" if hotkey.system_use(spec) else hotkey.label(spec)
         items.append(Item(("Hide virtual deck" if self.virtual_open() else "Show virtual deck")
                           + ("   " + keys if keys else ""), self.toggle_virtual, key="virtual"))
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(

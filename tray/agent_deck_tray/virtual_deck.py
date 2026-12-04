@@ -10,8 +10,8 @@ the bridge treats it as a deck: same snapshots, same answer rules, the lock sync
 
 Keys while the window has focus: settings.VIRTUAL_KEYS (q w / a s) are X Y / A B as laid out
 on the deck, shown as keycaps under the buttons; hold a key to hold the button. Escape closes
-the window. The app's global shortcut (settings.VIRTUAL_SHORTCUT, alt+cmd+d) brings it up
-with focus, or sends it away when it has focus: it writes "toggle" to the window's stdin.
+the window. The app's global shortcut (settings.VIRTUAL_SHORTCUT, ctrl+alt+cmd+d) brings it
+up with focus, or sends it away when it has focus: it writes "toggle" to the window's stdin.
 """
 
 import json

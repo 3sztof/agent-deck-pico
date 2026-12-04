@@ -44,8 +44,10 @@ def _shortcut(text):
 
     text = text.lower().replace(" ", "")
     if text and not hotkey.parse(text):
-        raise ValueError("like alt+cmd+d: one or more of ctrl, alt, shift, cmd, then a letter "
-                         "or digit (empty = no shortcut)")
+        raise ValueError("like ctrl+alt+cmd+d: one or more of ctrl, alt, shift, cmd, then a "
+                         "letter or digit (empty = no shortcut)")
+    if text and hotkey.system_use(text):
+        raise ValueError("macOS uses {}: it {}".format(text, hotkey.system_use(text)))
     return text
 
 

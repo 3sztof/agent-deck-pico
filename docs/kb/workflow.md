@@ -216,3 +216,7 @@ When to use what:
   presses it (virtual_skin.py), not always on top; the app's shortcut (VIRTUAL_SHORTCUT,
   default alt+cmd+d, Carbon RegisterEventHotKey: no Accessibility permission) brings it up
   with focus, or sends it away when it has focus. ctrl+alt+d was taken on the user's Mac.
+- Shortcut clash (2026-12-04, user): alt+cmd+d is macOS's "hide the Dock". RegisterEventHotKey
+  still returned 0 (success) and both fired: our window opened and the Dock hid. The OS
+  doesn't report system shortcuts as taken, so `hotkey.SYSTEM` lists the common ones and the
+  app refuses them (settings window and at start). Default now ctrl+alt+cmd+d.

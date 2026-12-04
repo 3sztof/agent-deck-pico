@@ -65,7 +65,7 @@ connect your agents (one button each). Then:
 - **Watch** the icon in the menu bar: its screen turns amber when an agent needs you, green
   when one finished, blue while they work. Click it for every session, each with a status
   dot; click a session to jump to it.
-- **Answer** from the virtual deck: **Show virtual deck** in the menu, or **⌥⌘D** anywhere
+- **Answer** from the virtual deck: **Show virtual deck** in the menu, or **⌃⌥⌘D** anywhere
   (change the keys in **Settings > Virtual deck keys...**).
 - **Add a physical deck** whenever you like: plug the Pico in and press **Flash firmware** in
   the setup guide (hold the board's BOOTSEL button while plugging it in). The app installs
