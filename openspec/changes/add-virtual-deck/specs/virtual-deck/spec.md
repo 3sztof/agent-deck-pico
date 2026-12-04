@@ -1,0 +1,50 @@
+# Spec Delta
+
+## Purpose
+
+Runs the deck's own screens in a window on the computer, so you can use and try Agent Deck
+without building one, with the same answers and safety rules as the USB deck.
+
+## ADDED Requirements
+
+### Requirement: The deck in a window
+
+The app SHALL offer a window that shows the deck's screen at 2x, with its four buttons and
+the LED, drawn by the deck's own code and board settings. The window SHALL stay on top of
+other windows.
+
+#### Scenario: Opening it
+
+- **WHEN** you choose Show virtual deck in the menu
+- **THEN** a window opens with the deck's overview in your board settings' theme, above other
+  windows, and the menu item becomes Hide virtual deck
+
+#### Scenario: Keys and clicks
+
+- **WHEN** the window has focus and you press Y, or click its Y button
+- **THEN** the deck reacts as to the board's Y button
+
+### Requirement: Same answers, same rules
+
+The virtual deck SHALL receive the same snapshots as a USB deck and send answers through the
+bridge with the same rules: allow only by holding Y for HOLD_MS, no presses for ARM_MS after
+a new request, only listed answers, nothing while the computer is locked.
+
+#### Scenario: Allowing a request
+
+- **WHEN** a permission request is on the virtual deck and you hold Y for 600 ms
+- **THEN** the bridge allows it once, and a tap of Y alone does not
+
+#### Scenario: Both decks
+
+- **WHEN** a USB deck and the virtual deck show the same request and you deny it on one
+- **THEN** both show it as answered, and the other's later press does nothing
+
+### Requirement: Without a board
+
+The virtual deck SHALL work with no board connected.
+
+#### Scenario: No hardware
+
+- **WHEN** no board is plugged in and you open the virtual deck
+- **THEN** it shows your sessions within a few seconds, as a USB deck would
