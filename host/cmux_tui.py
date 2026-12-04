@@ -273,9 +273,9 @@ class TuiBridge:
             log("approval socket:", e)
 
     def attach(self, service):
-        """Ask the deck only while a board is connected; otherwise hooks fall back to the
-        agent's own prompt at once."""
-        self.server.ready = lambda: service.state()["board"] == "connected"
+        """Ask the deck only while one is there (the board or a virtual deck window);
+        otherwise hooks fall back to the agent's own prompt at once."""
+        self.server.ready = service.deck_ready
 
     def enqueue(self, item):
         with self._items_lock:

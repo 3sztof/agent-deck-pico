@@ -145,6 +145,7 @@ class TrayApp:
         self.dark = dark_mode()
         self.key = ("noboard", False, self.dark)
         self.busy = ""  # a board install in progress: its current step
+        self.virtual = None  # the virtual deck window's process (toggle_virtual)
         self.release = updates.check(paths.state_dir() / "updates.json",
                                      fetch=lambda repo: None)  # cached answer, no request
         self.stop = threading.Event()
@@ -161,6 +162,7 @@ class TrayApp:
     def run(self):
         def setup(icon):
             bridge.start_events(self.bridge, self.stop)
+            self.service.serve_virtual(self.stop)  # the virtual deck window connects here
             threading.Thread(target=self._bridge_loop, name="bridge", daemon=True).start()
             threading.Thread(target=self._housekeeping, name="housekeeping",
                              daemon=True).start()
@@ -205,9 +207,16 @@ class TrayApp:
                     self.sessions = mode.sessions(self.backend)
                 except Exception as e:
                     log.debug("sessions: %s", e)
+            v = getattr(self, "virtual", None)
+            if v is not None and v.poll() is not None and not self.stop.is_set():
+                # closed from its own window (Escape, the close button): stays closed
+                self.virtual = None
+                (paths.state_dir() / "virtual-deck").unlink(missing_ok=True)
             self.refresh()  # elapsed times in the menu
             if not checked and time.monotonic() > first_check:
                 checked = True
+                if (paths.state_dir() / "virtual-deck").exists():
+                    self.show_virtual()  # it was open when the app last quit
                 self._first_run_guide()
 
     def _first_run_guide(self):
@@ -234,6 +243,8 @@ class TrayApp:
     def quit(self, *_):
         self.stop.set()
         self.service.stop.set()
+        if self.virtual_open():  # it reopens at the next start (the flag stays)
+            self.virtual.terminate()
         self.icon.stop()
 
     # -- state --
@@ -277,6 +288,9 @@ class TrayApp:
             items.append(Item(row.label, self._opener(i) if self.can_open else None,
                               enabled=self.can_open, colour=row.state))
         # Only what needs doing gets a top-level line.
+        items.append(SEP)
+        items.append(Item("Hide virtual deck" if self.virtual_open() else "Show virtual deck",
+                          self.toggle_virtual, key="virtual"))
         attention = ("Board: " + self.busy) if self.busy else status.board_attention(
             st, self.version)
         newer = updates.available(self.release, __version__)
@@ -436,6 +450,35 @@ class TrayApp:
         else:
             autostart.enable_login()
         self.refresh()
+
+    # -- virtual deck --
+    def virtual_open(self):
+        p = getattr(self, "virtual", None)
+        return p is not None and p.poll() is None
+
+    def toggle_virtual(self):
+        """Show or hide the virtual deck window (its own process, like the guide); the
+        choice is remembered for the next start."""
+        flag = paths.state_dir() / "virtual-deck"
+        if self.virtual_open():
+            self.virtual.terminate()
+            self.virtual = None
+            flag.unlink(missing_ok=True)
+        else:
+            self.show_virtual()
+            flag.touch()
+        self.refresh()
+
+    def show_virtual(self):
+        from agent_deck_tray import guide
+
+        if not guide.available():
+            self.notify(guide.MISSING)
+            return
+        cmd, env = autostart.window_command("virtual")
+        self.virtual = subprocess.Popen(cmd, env=env, start_new_session=True,
+                                        stdin=subprocess.DEVNULL)
+        log.info("virtual deck shown")
 
     def open_guide(self):
         from agent_deck_tray import guide

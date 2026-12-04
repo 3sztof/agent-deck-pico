@@ -491,6 +491,15 @@ def _shift8(fb: ptr8, y0: int, h: int, off: int, w: int):  # noqa: F821 (viper t
 
 
 _shift = _shift16 if _DEEP else _shift8
+if not hasattr(micropython, "mem_info"):  # CPython (the app's virtual deck): viper is a plain
+    # function there, so give it what ptr16 / ptr8 mean: 16-bit pixels and the text's bytes
+    _vb, _vs, _fb16 = _blit, _shift, _fb.cast("H") if _DEEP else _fb
+
+    def _blit(fb, s, *a):
+        _vb(_fb16, s.encode(), *a)
+
+    def _shift(fb, *a):
+        _vs(_fb16, *a)
 
 
 def slices(n, seed_=23):

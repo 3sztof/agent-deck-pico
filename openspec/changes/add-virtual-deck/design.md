@@ -65,7 +65,9 @@ approval socket, so only this user can connect.
 - [Linux: Tk without Xft] -> the window draws only the framebuffer image and its own
   rectangles, no Tk fonts, so the missing Xft doesn't matter.
 
-## Open Questions
+## Decided
 
-- Should the virtual deck count as "a deck is there" for approvals (so requests wait for it
-  instead of going back to the terminal)? Proposed: yes while the window is open.
+- The virtual deck counts as "a deck is there" for approvals while its window is connected
+  (user, 2026-12-04).
+- Keys: q / w / a / s = X / Y / A / B (the physical layout), plus x / y / b; Escape hides
+  the window (user, 2026-12-04).

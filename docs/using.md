@@ -56,6 +56,18 @@ The LED shows the most urgent colour across all tabs. With the bridge gone (afte
 
 When an agent finishes, its tab shows YOUR TURN and a DONE card pops up (FAILED for a failed run). The deck jumps to that tab only if you're on the overview or haven't pressed a button for `DONE_JUMP_IDLE_S` (30 s), so it doesn't pull you off a screen you're reading. A request on screen is never covered by the card or the jump.
 
+## The virtual deck
+
+**Show virtual deck** in the app's menu opens the deck in a small window that stays on top of
+other windows: the same screens, theme, pet and board settings as the board, drawn by the
+deck's own code. Its buttons are clickable, and while the window has focus the keys
+**q w / a s** are **X Y / A B** as laid out on the deck (hold a key to hold the button);
+Escape closes it. It gets the same sessions and answers the same way as a USB deck: hold Y
+to allow, nothing while your computer is locked, and while it's open, requests wait for an
+answer there as they do for the board. With a board plugged in too, both show the same
+requests; the first answer wins. **Hide virtual deck** closes it; the app remembers whether
+it was open. `VIRTUAL_DECK_SCALE = 2` in your board settings doubles its size.
+
 ## When you lock your computer
 
 While your computer's screen is locked the deck shows a lock screen: the pet asleep and only

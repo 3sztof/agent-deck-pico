@@ -721,6 +721,7 @@ class Service:
         self.idle = threading.Event()  # set while no serial port is open (safe to deploy)
         self.idle.set()
         self.health = {}
+        self._virtual = 0  # virtual deck windows connected (serve_virtual)
         self._lock_unknown_logged = False
         self._state = {"board": "waiting", "port": None, "cmux": "ok", "snapshot": None,
                        "hello": None}
@@ -811,15 +812,19 @@ class Service:
                 time.sleep(DEBOUNCE_S)
                 self.bridge.wake.clear()
 
-    def serve(self, ser, inbox):
-        """One board session: answer the deck, push snapshots. Returns when paused or stopped;
-        raises OSError when the board goes away."""
+    def serve(self, ser, inbox, virtual=False):
+        """One deck session: answer the deck, push snapshots. Returns when paused or stopped;
+        raises OSError when the deck goes away. virtual: the app's virtual deck window
+        (deck_socket.py): same protocol and rules, but it isn't the board, so it leaves the
+        board's state (hello, the app's snapshot) alone and keeps going while the board is
+        paused for an install."""
         bridge = self.bridge
         last_sent, last_t, need = None, 0.0, True
         was_locked = False
+        hello = None if virtual else self._state.get("hello")  # the board's carries over
         last_hey = 0.0  # ask at once (run() also asks on connect; a booting deck can miss it)
-        while not (self.stop.is_set() or self.paused.is_set()):
-            if self._state.get("hello") is None and time.time() - last_hey >= HEY_S:
+        while not (self.stop.is_set() or (self.paused.is_set() and not virtual)):
+            if hello is None and time.time() - last_hey >= HEY_S:
                 last_hey = time.time()
                 ser.write(b'{"t":"hey"}\n')  # a deck still booting missed the first one
             try:
@@ -836,8 +841,9 @@ class Service:
                 was_locked, need = locked, True
             if kind == "msg":
                 if val.get("t") == "hi":
-                    need = True
-                    self._publish(hello=val)
+                    need, hello = True, val
+                    if not virtual:
+                        self._publish(hello=val)
                 elif val.get("t") == "go":
                     ok, why = (False, LOCKED_WHY) if locked else bridge.focus(val)
                     ser.write((json.dumps({"t": "gone", "id": val.get("id"), "ok": ok,
@@ -868,11 +874,14 @@ class Service:
                 sent = locked_snapshot(snap) if locked and snap is not None else snap
                 if snap is None:  # cmux down / refused: the deck shows "host lost"
                     need, last_t = False, time.time()
-                    self._publish(cmux=self.health.get("err") or "unreachable")
+                    if not virtual:
+                        self._publish(cmux=self.health.get("err") or "unreachable")
                 elif sent != last_sent or time.time() - last_t > RESEND_S:
                     data = snapshots.encode(sent)
                     ser.write(data)
-                    if sent != last_sent:
+                    if virtual:
+                        pass  # the board's session (or watch()) keeps the app's view
+                    elif sent != last_sent:
                         if self.verbose:
                             log("snapshot", len(data), "B,",
                                 sum(len(w["d"]) for w in sent["w"]), "decisions")
@@ -881,6 +890,63 @@ class Service:
                         self._publish(cmux="ok")
                     last_sent, last_t = sent, time.time()
                 need = False
+
+    def serve_virtual(self, stop=None):
+        """Accept virtual deck windows on deck_socket.socket_path() and serve each one with
+        serve(virtual=True) on its own thread. Sets state "virtual" to how many are
+        connected. Returns at once; stops with self.stop (or stop)."""
+        import deck_socket
+
+        stop = stop or self.stop
+        try:
+            sock = deck_socket.listen()
+        except OSError as e:
+            log("virtual deck socket:", e)
+            return False
+        self._virtual = 0
+        lock = threading.Lock()
+
+        def one(conn):
+            import approvals
+
+            if not approvals.peer_ok(conn):
+                conn.close()
+                return
+            deck = deck_socket.DeckConn(conn)
+            inbox, rstop = queue.Queue(), threading.Event()
+            threading.Thread(target=deck_socket.reader, args=(conn, inbox, rstop),
+                             daemon=True).start()
+            with lock:
+                self._virtual += 1
+                self._publish(virtual=self._virtual)
+            log("virtual deck connected")
+            try:
+                self.serve(deck, inbox, virtual=True)
+            except OSError as e:
+                log("virtual deck:", e)
+            finally:
+                rstop.set()
+                deck.close()
+                with lock:
+                    self._virtual -= 1
+                    self._publish(virtual=self._virtual)
+
+        def accept():
+            while not stop.is_set():
+                try:
+                    conn, _ = sock.accept()
+                except OSError:  # timeout (0.5 s) or closed
+                    continue
+                threading.Thread(target=one, args=(conn,), daemon=True).start()
+            sock.close()
+
+        threading.Thread(target=accept, name="virtual-decks", daemon=True).start()
+        return True
+
+    def deck_ready(self):
+        """A deck is there to answer: the board, or a virtual deck window."""
+        st = self.state()
+        return st["board"] == "connected" or bool(st.get("virtual"))
 
     def locked(self):
         """The computer's screen is locked (settings.LOCK_SYNC; unknown counts as unlocked)."""

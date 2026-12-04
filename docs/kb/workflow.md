@@ -189,3 +189,21 @@ When to use what:
   Not fixed yet (improve-icon-ux 1.3).
 - Menu bar, 2026-12-04 (user, dark mode): the deck-shaped icon with its whole screen in the
   status colour reads clearly; the per-session status dots in the menu show on macOS 26.7.
+
+## The virtual deck (2026-12-04, macOS 26.7)
+
+- `agent-deck virtual` (menu: Show virtual deck) runs the unmodified `device/main.py` on
+  CPython 3.14 against `tray/agent_deck_tray/virtual_hw/`: `picographics` is an RGB565
+  `bytearray` (gfx.py takes `memoryview(display)` as on the board), `pimoroni` buttons get
+  `down` from Tk keys and clicks, `micropython.viper` is the identity. viper's `ptr16` /
+  `ptr8` mean 16-bit pixels and the text's bytes, so gfx.py casts and encodes when
+  `micropython.mem_info` is missing (CPython only; board shot unchanged).
+- Framebuffer to Tk: Pillow `frombuffer(..., "raw", "BGR;16")` decodes native little-endian
+  RGB565 in 0.7 ms; a full deck render is ~0.7 ms. The window redraws at most every 33 ms.
+- The window talks to the bridge over `virtual-deck.sock` (private run dir, 0600) with the USB
+  protocol; `Service.serve(virtual=True)` serves it. `deck.sock` is the approval socket:
+  the first try reused that name and the bridge refused it ("another bridge already serves").
+- Size: 256 x 416 pt at scale 1 (the screen at its own 240 x 320). The first version at 2x
+  was "half a page" (user): scale 1 is the default.
+- bitmap8 (headings at scale 3+) is drawn with the Spleen 8x16 glyphs scaled into its cell:
+  same size and place, a different face from the board.

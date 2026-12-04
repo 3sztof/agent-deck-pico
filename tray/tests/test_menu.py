@@ -53,6 +53,32 @@ def test_session_rows_start_with_their_status_dot(app):
     assert px("ask") == icons.COLOURS["ask"][:3] and px("idle") == icons.IDLE_DOT[:3]
 
 
+def test_virtual_deck_item_toggles_and_is_remembered(app, tmp_path, monkeypatch):
+    started = []
+
+    class Proc:
+        def __init__(self):
+            self.alive = True
+
+        def poll(self):
+            return None if self.alive else 0
+
+        def terminate(self):
+            self.alive = False
+
+    monkeypatch.setattr(app, "show_virtual",
+                        lambda: started.append(1) or setattr(app, "virtual", Proc()))
+    monkeypatch.setattr(app, "refresh", lambda: None)
+    app.virtual = None
+    item = next(i for i in app._items() if i.key == "virtual")
+    assert item.text == "Show virtual deck"
+    item.action()
+    assert started and (tmp_path / "virtual-deck").exists(), "remembered for the next start"
+    assert next(i for i in app._items() if i.key == "virtual").text == "Hide virtual deck"
+    next(i for i in app._items() if i.key == "virtual").action()
+    assert not app.virtual_open() and not (tmp_path / "virtual-deck").exists()
+
+
 def test_a_new_tab_changes_the_structure(app):
     app.state["snapshot"]["w"] = [tab(1)]
     first = app._items()

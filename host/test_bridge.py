@@ -390,6 +390,96 @@ def test_service_without_a_board_keeps_the_apps_view_current(monkeypatch):
     assert svc.state()["cmux"] == "ok"
 
 
+def test_virtual_deck_gets_snapshots_and_answers_over_its_socket(monkeypatch, tmp_path):
+    # add-virtual-deck: the app's window is a deck on a local socket, same protocol and
+    # rules as USB; it counts as a deck for approvals while connected.
+    import socket as socket_mod
+
+    import deck_socket
+
+    monkeypatch.setenv("AGENT_DECK_SOCKET", str(tmp_path / "rt" / "deck-approvals.sock"))
+    b = bridge.Bridge(None)
+    monkeypatch.setattr(b, "snapshot", lambda: LOCK_SNAP)
+    replies = []
+    monkeypatch.setattr(b, "reply", lambda v: replies.append(v) or (True, ""))
+    monkeypatch.setattr(bridge, "HEY_S", 3600)
+    svc = bridge.Service(b)
+    assert not svc.deck_ready()
+    stop = bridge.threading.Event()
+    assert svc.serve_virtual(stop)
+    conn = None
+    for _ in range(50):
+        conn = deck_socket.connect()
+        if conn:
+            break
+        bridge.time.sleep(0.02)
+    assert conn, "the window can connect"
+    f = conn.makefile("rwb")
+    first = json.loads(f.readline())
+    assert first == {"t": "hey"}
+    snap = json.loads(f.readline())
+    assert snap["t"] == "s" and snap["w"][0]["id"] == "A"
+    for _ in range(50):
+        if svc.deck_ready():
+            break
+        bridge.time.sleep(0.02)
+    assert svc.deck_ready() and svc.state()["virtual"] == 1
+    assert svc.state()["board"] == "waiting", "the window is not the board"
+    f.write(b'{"t":"r","rid":"R1","k":"p","a":"once"}\n')
+    f.flush()
+    acks = []
+    for _ in range(20):
+        msg = json.loads(f.readline())
+        if msg.get("t") == "ack":
+            acks.append(msg)
+            break
+    assert acks == [{"t": "ack", "rid": "R1", "ok": True, "m": ""}]
+    assert replies[0]["rid"] == "R1"
+    conn.shutdown(socket_mod.SHUT_RDWR)
+    conn.close()
+    for _ in range(100):
+        if not svc.deck_ready():
+            break
+        bridge.time.sleep(0.02)
+    assert not svc.deck_ready(), "closing the window drops it"
+    stop.set()
+
+
+def test_virtual_deck_follows_the_lock_and_shares_requests_with_the_board(monkeypatch):
+    # Both decks run serve(): a locked computer sends the virtual deck counts only and
+    # refuses its answers, and a request answered on one deck is gone for the other.
+    b = bridge.Bridge(None)
+    monkeypatch.setattr(b, "snapshot", lambda: LOCK_SNAP)
+    answered = set()
+
+    def reply(v):
+        if v["rid"] in answered:
+            return False, "not pending"
+        answered.add(v["rid"])
+        return True, ""
+    monkeypatch.setattr(b, "reply", reply)
+    monkeypatch.setattr(bridge, "HEY_S", 3600)
+    svc = bridge.Service(b)
+    answer = {"t": "r", "rid": "R1", "k": "p", "a": "once"}
+
+    def session(locked, virtual):
+        monkeypatch.setattr(bridge.screenlock, "locked", lambda: locked)
+        ser, inbox = FakeSerial(), bridge.queue.Queue()
+        inbox.put(("msg", answer))
+        inbox.put(("err", "gone"))
+        with pytest.raises(OSError):
+            svc.serve(ser, inbox, virtual=virtual)
+        return [json.loads(w) for w in ser.written]
+
+    sent = session(locked=True, virtual=True)
+    assert {"t": "ack", "rid": "R1", "ok": False, "m": "computer locked"} in sent
+    assert all(m.get("lk") == 1 for m in sent if m.get("t") == "s")
+    assert not answered
+    assert svc.state()["snapshot"] is None, "the virtual deck leaves the app's view alone"
+    assert {"t": "ack", "rid": "R1", "ok": True, "m": ""} in session(False, virtual=False)
+    assert {"t": "ack", "rid": "R1", "ok": False, "m": "not pending"} in session(False, True)
+
+
 def test_service_pause_closes_the_port_and_resume_reopens(monkeypatch):
     b = bridge.Bridge(None)
     svc = bridge.Service(b)

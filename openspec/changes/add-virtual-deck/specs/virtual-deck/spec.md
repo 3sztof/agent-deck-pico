@@ -21,8 +21,19 @@ other windows.
 
 #### Scenario: Keys and clicks
 
-- **WHEN** the window has focus and you press Y, or click its Y button
-- **THEN** the deck reacts as to the board's Y button
+- **WHEN** the window has focus and you press w (or Y), or click its Y button
+- **THEN** the deck reacts as to the board's Y button; q, w, a and s are X, Y, A and B as
+  laid out on the deck (X Y on top, A B below), and holding a key holds the button
+
+### Requirement: Requests wait for the virtual deck
+
+While the virtual deck is open, requests SHALL wait for an answer there as they do for a
+USB deck, and go back to the agent's terminal when it is closed (after AWAY_GRACE_S).
+
+#### Scenario: No board, window open
+
+- **WHEN** no board is connected, the virtual deck is open and an agent asks for permission
+- **THEN** the request is on the virtual deck and the agent waits for its answer
 
 ### Requirement: Same answers, same rules
 

@@ -243,6 +243,13 @@ def userconfig_dir():
     return userconfig.config_dir()
 
 
+def cmd_virtual(args):
+    """The virtual deck window (the app's menu: Show virtual deck)."""
+    from agent_deck_tray import virtual_deck
+
+    return virtual_deck.main()
+
+
 def cmd_tray(args):
     from agent_deck_tray import tray
 
@@ -257,7 +264,7 @@ def main(argv=None):
     for name, fn in (("start", cmd_start), ("stop", cmd_stop), ("status", cmd_status),
                      ("guide", cmd_guide), ("install", cmd_install),
                      ("uninstall", cmd_uninstall), ("tray", cmd_tray), ("doctor", cmd_doctor),
-                     ("flash", cmd_flash), ("board", cmd_board)):
+                     ("flash", cmd_flash), ("board", cmd_board), ("virtual", cmd_virtual)):
         sub.add_parser(name).set_defaults(fn=fn)
     m = sub.add_parser("mode", help="show or set the multiplexer")
     m.add_argument("mode", nargs="?", help="auto | herdr-app | herdr | cmux-tui | cmux-app")
