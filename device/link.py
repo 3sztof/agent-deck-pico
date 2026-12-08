@@ -42,11 +42,16 @@ def read_messages(budget=768):
         if c == 10:  # \n
             if _n and not _overflow:
                 try:
-                    msg = json.loads(bytes(_buf[:_n]))
+                    # Parse in place: a bytes() copy needs one free block the size of the
+                    # line, which a heap fragmented by days of snapshots may not have
+                    # (MemoryError allocating 3060 bytes after ~3 days, 2026-12-08).
+                    msg = json.loads(memoryview(_buf)[:_n])
                     if isinstance(msg, dict):
                         out.append(msg)
                 except ValueError:
                     pass  # boot noise or a line cut by a replug
+                except MemoryError:
+                    pass  # this snapshot is lost; the bridge sends the next within seconds
             _n = 0
             _overflow = False
         elif c != 13:

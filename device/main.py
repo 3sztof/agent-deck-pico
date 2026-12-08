@@ -228,6 +228,10 @@ def apply(snap):
     for rid in list(decisions):
         if rid not in seen:
             del decisions[rid]
+    ids = {w["id"] for w in snap.get("w", ())}
+    for tid in list(scroll):
+        if tid not in ids:
+            del scroll[tid]  # closed tab
     workspaces = shown
     screens = [None] + workspaces + ([PET] if PET_SCREEN else [])
     cur = 0

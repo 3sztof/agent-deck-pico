@@ -90,6 +90,19 @@ smaller overall (string constants still land on the heap): don't expect wins the
    and a streaming sink that grew arrays per row. Enforced by `ui_task` idling while
    `ahttp.busy()` and by allocation-free sinks (networking.md). `make soak` is the test.
 
+## The deck after days of uptime (2026-12-08)
+
+- The deck (not the dashboard) died after ~3 days: `MemoryError: memory allocation failed,
+  allocating 3060 bytes` in `link.read_messages`, then the bridge logged `serial: Write
+  timeout` and mpremote could not enter the raw REPL until a replug. The cause was
+  `json.loads(bytes(_buf[:_n]))`: two copies of every snapshot line (one every `RESEND_S`, 3 s),
+  each needing one contiguous block the size of the line. Days of snapshots shredded the heap.
+- Measured on the board with the heap shredded on purpose (512 B blocks, every other one freed:
+  ~67 KB free, largest block ~1.1 KB, a 3719 B snapshot): `json.loads(bytes(buf[:n]))` raised
+  `allocating 3719 bytes`; `json.loads(memoryview(buf)[:n])` parsed it. `link.py` now parses in
+  place and drops a line on MemoryError instead of crashing. `tools/deck-device/link_test.py`.
+- Same rule as rule 1: parse received data where it lies, never copy it first.
+
 ## Things that did not help or don't exist
 
 - `.mpy` precompilation: no RAM win here (see table above).
