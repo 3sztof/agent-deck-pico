@@ -48,7 +48,8 @@ hours (reconnects, the Mac sleeping).
 
 ## Step 2: joined to Wi-Fi, a live socket
 
-Not run yet. `uv run python tools/wifi_spike.py` (board attached, the app stopped) asks for
+Not run yet; the Wi-Fi idea is deferred until the USB deck holds steady for days
+(`docs/ideas/wifi.md`, "Resume when"). `uv run python tools/wifi_spike.py` (board attached, the app stopped) asks for
 the network in your terminal, starts an echo server on the computer and measures join time,
 heap, frame time and 6 KB round trips. The network details only exist on the board for that
 run (`/wifi_spike.json`, deleted afterwards), never in the repo.
